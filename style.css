@@ -1,0 +1,71 @@
+body {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background-color: #F8FAFC;
+  color: #0F172A;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 말풍선 툴팁 (공통 relative 컨테이너 기준 right-0 정렬) */
+.tooltip-trigger {
+  border-bottom: 2px dashed #B45309;
+  color: #92400E;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  padding-bottom: 1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  background: transparent;
+}
+.tooltip-trigger:hover,
+.tooltip-trigger[aria-expanded="true"] {
+  color: #78350F;
+  border-bottom-color: #78350F;
+}
+.speech-bubble {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(460px, 90vw);
+  background-color: #0F172A;
+  color: #F8FAFC;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 20px 38px -8px rgba(15, 23, 42, 0.42);
+  z-index: 60;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+  pointer-events: none;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.speech-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  right: 28px;
+  border-width: 8px;
+  border-style: solid;
+  border-color: transparent transparent #0F172A transparent;
+}
+.tooltip-group:hover .speech-bubble,
+.tooltip-group:focus-within .speech-bubble,
+.tooltip-group.is-open .speech-bubble {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+@media (max-width: 640px) {
+  .speech-bubble {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+  .speech-bubble::before {
+    right: 36px;
+  }
+}

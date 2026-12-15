@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>단백질 · 당류 원재료명 정밀 판독기</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Font CDN -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">단백질 · 당류 원재료명 정밀 판독기</h1>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">식약처·해외 라벨 지원</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">숨은 당류·감미료 분류 및 근합성 효율 기반 단백질 품질 정밀 분석</p>
+        </div>
+      </div>
+      <button type="button" id="scrollToRefBtn" class="self-start sm:self-center text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition">
+        전체 분류 기준표 보기
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Input & 5 Brand-Neutral Sample Presets -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <label for="ingredientInput" class="text-sm sm:text-base font-bold text-slate-900">원재료명 입력</label>
+        <span class="text-xs text-slate-400">입력 시 실시간 자동 판독 · 알레르기/제조시설 문구 자동 절단</span>
+      </div>
+
+      <textarea
+        id="ingredientInput"
+        rows="4"
+        placeholder="식품 뒷면의 원재료명 텍스트를 붙여넣으세요."
+        class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3.5 text-sm text-slate-800 placeholder:text-slate-400 transition resize-y leading-relaxed"
+      ></textarea>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="samplePresetContainer" class="flex flex-wrap items-center gap-2"></div>
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+          <button type="button" id="clearInputBtn" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 px-3.5 py-2 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition">초기화</button>
+          <button type="button" id="runAnalysisBtn" class="text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-xl transition">분석하기</button>
+        </div>
+      </div>
+
+      <!-- Truncated Allergy Notice Indicator -->
+      <div id="truncatedNoticeBox" class="hidden text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5"></div>
+    </section>
+
+    <!-- Two-Column Results Panel: Left = 당류·감미료, Right = 단백질 품질 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT (5 cols): 당류·감미료 판독 결과 -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-6 rounded-full bg-rose-500 inline-block"></span>
+            <span>당류·감미료 판독 결과</span>
+          </h2>
+          <div class="flex items-center gap-1.5 text-xs font-bold">
+            <span id="sugarCount1" class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800">1그룹 0</span>
+            <span id="sugarCount2" class="px-2 py-0.5 rounded-lg bg-orange-100 text-orange-800">2그룹 0</span>
+            <span id="sugarCount3" class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">3그룹 0</span>
+          </div>
+        </div>
+
+        <div id="sugarSummaryBanner" class="rounded-2xl border p-4 bg-slate-50 border-slate-200">
+          <div class="flex items-start gap-3">
+            <div id="sugarSummaryBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 shrink-0">대기</div>
+            <div class="min-w-0 flex-1">
+              <h3 id="sugarSummaryTitle" class="text-sm font-bold text-slate-900">원재료명을 입력하면 당류 분석이 표시됩니다.</h3>
+              <p id="sugarSummaryDesc" class="text-xs text-slate-500 mt-1 leading-relaxed">1그룹(당류 미표시 · 혈당 영향), 2그룹(당류 표시), 3그룹(대체감미료)으로 분류합니다.</p>
+              <div id="sugarMaskedInfo" class="hidden mt-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="rounded-xl border border-rose-200 bg-rose-50/30 overflow-hidden">
+            <div class="bg-rose-50 border-b border-rose-100 px-3 py-2 flex items-center justify-between">
+              <span class="font-bold text-rose-950 text-xs">1그룹 · 당류 미표시 · 혈당 영향</span>
+              <span id="sugarBadge1" class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">0건</span>
+            </div>
+            <div id="sugarList1" class="p-3 space-y-2"></div>
+          </div>
+
+          <div class="rounded-xl border border-orange-200 bg-orange-50/30 overflow-hidden">
+            <div class="bg-orange-50 border-b border-orange-100 px-3 py-2 flex items-center justify-between">
+              <span class="font-bold text-orange-950 text-xs">2그룹 · 당류 표시</span>
+              <span id="sugarBadge2" class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-600 text-white">0건</span>
+            </div>
+            <div id="sugarList2" class="p-3 space-y-2"></div>
+          </div>
+
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/30 overflow-hidden">
+            <div class="bg-emerald-50 border-b border-emerald-100 px-3 py-2 flex items-center justify-between">
+              <span class="font-bold text-emerald-950 text-xs">3그룹 · 대체감미료</span>
+              <span id="sugarBadge3" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">0건</span>
+            </div>
+            <div id="sugarList3" class="p-3 space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT (7 cols): 단백질 품질 판독 결과 -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4 overflow-visible">
+        <!-- Header with Dual Tooltips sharing right-0 relative anchor -->
+        <div class="flex items-center justify-between gap-2 flex-wrap relative" id="proteinHeaderAnchor">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-6 rounded-full bg-emerald-600 inline-block"></span>
+              <span>단백질 품질 판독 결과</span>
+            </h2>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <!-- Tooltip 1: 블랜드형 제품에 엄격함 -->
+              <div class="tooltip-group inline-flex items-center" data-tooltip="blend">
+                <button type="button" class="tooltip-trigger inline-flex items-center gap-1" aria-expanded="false">
+                  <span>블랜드형 제품에 엄격함</span>
+                </button>
+                <div class="speech-bubble" role="tooltip">
+                  <div class="text-[15px] font-bold text-amber-300 pb-2.5 mb-3 border-b border-slate-700">
+                    블랜드형 제품 판독 시 참고하세요
+                  </div>
+                  <div class="space-y-3 text-[14px] leading-[1.65] text-slate-200">
+                    <div>
+                      <div class="font-bold text-white">1. 단백질 외 일반 재료가 함께 섞여 있을 수 있습니다</div>
+                      <p class="text-slate-300 mt-1">블랜드 괄호 안에 코코아분말, 설탕, 유화제 같은 비단백 원료가 함께 묶여 있어도 라벨 텍스트만으로는 순수 단백질의 실제 점유율을 따로 분리하기 어렵습니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 초코블랜드[코코아분말, 설탕, 분리유청단백] → 실제 유청 비중은 보이는 순서보다 적을 수 있음
+                      </div>
+                    </div>
+                    <div>
+                      <div class="font-bold text-white">2. 괄호 안 %는 블랜드 내부 구성비 기준으로 엄격히 환산합니다</div>
+                      <p class="text-slate-300 mt-1">괄호 안 숫자를 완제품 전체 비율로 그대로 계산하면 함량이 과대평가될 수 있습니다. 괄호 안 전체 합이 바깥 블랜드 %와 일치하는 경우를 제외하면 블랜드(100%) 내 구성비로 보아 바깥 비율을 곱해 환산합니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 초코블랜드 50%[코코아분말, 분리유청 30%, 분리대두 30%] → 각각 15%로 환산
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <span class="text-slate-300 text-xs select-none">|</span>
+
+              <!-- Tooltip 2: 함량 미표기시 엄격함 -->
+              <div class="tooltip-group inline-flex items-center" data-tooltip="implicit">
+                <button type="button" class="tooltip-trigger inline-flex items-center gap-1" aria-expanded="false">
+                  <span>함량 미표기시 엄격함</span>
+                </button>
+                <div class="speech-bubble" role="tooltip">
+                  <div class="text-[15px] font-bold text-amber-300 pb-2.5 mb-3 border-b border-slate-700">
+                    함량(%)이 적혀 있지 않을 때 이렇게 계산합니다
+                  </div>
+                  <div class="space-y-3 text-[14px] leading-[1.65] text-slate-200">
+                    <div>
+                      <div class="font-bold text-white">1. 바깥 순서 감쇠 및 <span data-cfg="topLimitNext">4</span>번째부터 제외합니다</div>
+                      <p class="text-slate-300 mt-1">%가 생략된 경우 1~<span data-cfg="topLimit">3</span>번째 단백질 블록에도 <span class="font-mono text-amber-200"><span data-cfg="decayRate">0.2</span><sup>k</sup></span>(약 <span data-cfg="decayRatio">80.6% : 16.1% : 3.2%</span>) 보수적 가중치를 부여하고, <span data-cfg="topLimitNext">4</span>번째 블록부터는 미량으로 보아 계산에서 제외합니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 분리대두, 분리유청(미표기) → 대두 약 <span data-cfg="twoSlotFirst">83.3%</span> : 유청 약 <span data-cfg="twoSlotSecond">16.7%</span>로 엄격 반영
+                      </div>
+                    </div>
+                    <div>
+                      <div class="font-bold text-white">2. 블랜드 괄호 안 1번 원료를 약 <span data-cfg="topSlotApprox">80%</span>로 보수적 추정합니다</div>
+                      <p class="text-slate-300 mt-1">비율 미표기 블랜드 괄호 내부도 동일하게 상위 <span data-cfg="topLimit">3</span>개에만 <span class="font-mono text-amber-200"><span data-cfg="decayRate">0.2</span><sup>m</sup></span>(약 <span data-cfg="decayRatio">80.6% : 16.1% : 3.2%</span>)을 적용해, 저가 단백질을 맨 앞에 두고 유청을 소량 섞는 배합을 엄격히 걸러냅니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 혼합단백[대두단백, 분리유청] → 대두 약 <span data-cfg="twoSlotFirst">83.3%</span> : 유청 약 <span data-cfg="twoSlotSecond">16.7%</span>로 엄격 반영
+                      </div>
+                    </div>
+                    <div>
+                      <div class="font-bold text-white">3. 일부 % 표기 시 앞·뒤 원료 비중을 단조 제한합니다</div>
+                      <p class="text-slate-300 mt-1">일부 원료만 %가 적혀 있어도 함량 순 원칙에 따라 뒷순서 미표기 원료는 앞 원료보다 클 수 없고, 앞선 미표기 원료는 뒤 원료보다 작을 수 없도록 상·하한을 제한합니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 분리대두 30%, 분리유청(미표기) → 유청은 최대 30% 이하로 상한 제한
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <span id="proteinDetectedCount" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">검출 0종</span>
+        </div>
+
+        <!-- Protein Summary Card -->
+        <div id="proteinSummaryCard" class="rounded-2xl border p-4 sm:p-5 bg-slate-50 border-slate-200 transition-all overflow-visible">
+          <div class="flex items-start gap-3.5">
+            <div id="proteinGradeBadge" class="px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-600 font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px]">
+              대기
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="proteinWeightedRankBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-900 text-white">가중 평균: -</span>
+                <span id="proteinWeightModeBadge" class="hidden text-xs font-semibold px-2.5 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200">-</span>
+                <span id="proteinBlendBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">블랜드형 제품</span>
+              </div>
+              <h3 id="proteinSummaryTitle" class="text-sm sm:text-base font-bold text-slate-900 mt-1.5">원재료명을 입력하면 단백질 품질 분석이 표시됩니다.</h3>
+              <p id="proteinSummaryDesc" class="text-xs text-slate-500 mt-0.5 leading-relaxed">근합성 효율 1~9순위와 배합비(% 또는 계층 순서 가중치)를 종합 판독합니다.</p>
+              <div id="proteinMaskedInfo" class="hidden mt-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Context Alerts -->
+        <div id="proteinAlerts" class="space-y-2 hidden"></div>
+
+        <!-- Detected Protein Items List -->
+        <div class="rounded-xl border border-slate-200 overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between flex-wrap gap-2">
+            <span class="font-bold text-slate-800 text-xs sm:text-sm">검출된 단백질 원재료 상세</span>
+            <div class="flex items-center gap-2.5 text-xs text-slate-500">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>1~3위</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>4~5위</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>6~8위</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>9위</span>
+            </div>
+          </div>
+          <div id="proteinItemList" class="p-3.5 space-y-2.5 bg-white"></div>
+        </div>
+
+        <!-- Free Amino Spiking (9B) Guidance Box -->
+        <div id="spikingGuidanceBox" class="hidden rounded-xl bg-slate-900 text-slate-100 border border-slate-700 p-4 space-y-1.5">
+          <div class="text-sm font-bold text-amber-300">유리아미노산 검출 — 영양성분표(g) 교차 확인 권장</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            단독 유리아미노산(L-글루타민·글리신·타우린·알라닌·아르기닌)은 법적 조단백질 수치(g)에 합산되지만 완전단백질 합성에 온전히 쓰이지 않습니다.
+            <strong class="text-white">① 영양성분표의 총 단백질(g) 대비 유청·대두 등 온전한 단백질 비중이 충분한지</strong>,
+            <strong class="text-white">② 동일 스펙 제품 대비 단백질 1g당 단가가 비정상적으로 낮지 않은지</strong> 함께 대조하세요.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 원문 하이라이트 분석 -->
+    <section id="highlightSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-2.5 h-6 rounded-full bg-indigo-600 inline-block"></span>
+          <span>원문 하이라이트 분석</span>
+        </h2>
+        <span class="text-xs text-slate-500">엔진 전처리·마스킹·5위 승격·9B 스파이킹 상태와 실시간 동기화</span>
+      </div>
+
+      <!-- Compact Color Legend (범례) -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700 mr-0.5">당류:</span>
+          <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-semibold">1그룹(당류 미표시·혈당 영향)</span>
+          <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200 font-semibold">2그룹(당류 표시)</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold">3그룹(대체감미료)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700 mr-0.5">단백질:</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold">1~3위(우수)</span>
+          <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-300 font-semibold">4~5위(무난/승격)</span>
+          <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">6~8위(낮음)</span>
+          <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold">9위(극저 · <span class="underline decoration-dashed decoration-rose-600 underline-offset-2">9B 유리아미노산</span>)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700 mr-0.5">특수:</span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium">예외 마스킹</span>
+          <span class="text-slate-400 line-through font-medium">제외된 알레르기·주의 문구</span>
+        </div>
+      </div>
+
+      <!-- Highlighted Output Box -->
+      <div id="highlightOutput" class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm text-slate-800 leading-8 break-words">
+        <span class="text-slate-400 text-xs">원재료명을 입력하면 원문 하이라이트 분석 결과가 표시됩니다.</span>
+      </div>
+    </section>
+
+    <!-- Bottom Reference Tables -->
+    <section id="referenceSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">전체 분류 기준표 및 판정 알고리즘</h3>
+          <p class="text-xs text-slate-500 mt-0.5">단백질 근합성 1~9순위·가중치 규칙 및 당류·감미료 1~3그룹 기준을 확인하세요.</p>
+        </div>
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start sm:self-center">
+          <button type="button" id="refTabProtein" data-ref-tab="protein" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition">단백질 근합성 기준표</button>
+          <button type="button" id="refTabSugar" data-ref-tab="sugar" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">당류·감미료 기준표</button>
+        </div>
+      </div>
+      <div id="referenceBody" class="p-4 sm:p-6 bg-slate-50/40"></div>
+    </section>
+
+  </main>
+
+  <!-- Toast -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastMessage" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg">알림</div>
+  </div>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400 border-t border-slate-200/70 mt-6">
+    단백질 · 당류 원재료명 정밀 판독기 · 식약처 원재료명 표시기준 및 근합성 효율 문헌 기반 분석 도구
+  </footer>
+
+  <script src="./data.js"></script>
+  <script src="./script.js"></script>
+</body>
+</html>
