@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>단백질 · 당류 원재료명 정밀 판독기</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Font CDN -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 말풍선 툴팁 (공통 relative 컨테이너 기준 right-0 정렬) */
+    .tooltip-trigger {
+      border-bottom: 2px dashed #B45309;
+      color: #92400E;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      padding-bottom: 1px;
+      transition: color 0.15s ease, border-color 0.15s ease;
+      background: transparent;
+    }
+    .tooltip-trigger:hover,
+    .tooltip-trigger[aria-expanded="true"] {
+      color: #78350F;
+      border-bottom-color: #78350F;
+    }
+    .speech-bubble {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      top: calc(100% + 12px);
+      right: 0;
+      width: min(460px, 90vw);
+      background-color: #0F172A;
+      color: #F8FAFC;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 38px -8px rgba(15, 23, 42, 0.42);
+      z-index: 60;
+      transform: translateY(-4px);
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+      pointer-events: none;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .speech-bubble::before {
+      content: '';
+      position: absolute;
+      bottom: 100%;
+      right: 28px;
+      border-width: 8px;
+      border-style: solid;
+      border-color: transparent transparent #0F172A transparent;
+    }
+    .tooltip-group:hover .speech-bubble,
+    .tooltip-group:focus-within .speech-bubble,
+    .tooltip-group.is-open .speech-bubble {
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    @media (max-width: 640px) {
+      .speech-bubble {
+        left: 0;
+        right: 0;
+        width: 100%;
+      }
+      .speech-bubble::before {
+        right: 36px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">단백질 · 당류 원재료명 정밀 판독기</h1>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">식약처·해외 라벨 지원</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">숨은 당류·감미료 분류 및 근합성 효율 기반 단백질 품질 정밀 분석</p>
+        </div>
+      </div>
+      <button type="button" onclick="scrollToReference()" class="self-start sm:self-center text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition">
+        전체 분류 기준표 보기
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Input & 5 Brand-Neutral Sample Presets -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <label for="ingredientInput" class="text-sm sm:text-base font-bold text-slate-900">원재료명 입력</label>
+        <span class="text-xs text-slate-400">입력 시 실시간 자동 판독 · 알레르기/제조시설 문구 자동 절단</span>
+      </div>
+
+      <textarea
+        id="ingredientInput"
+        rows="4"
+        placeholder="식품 뒷면의 원재료명 텍스트를 붙여넣으세요."
+        class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3.5 text-sm text-slate-800 placeholder:text-slate-400 transition resize-y leading-relaxed"
+      ></textarea>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="loadSample(1)" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">샘플 1 (대두+유청 블랜드)</button>
+          <button type="button" onclick="loadSample(2)" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition">샘플 2 (블랜드 내부 % 정규화)</button>
+          <button type="button" onclick="loadSample(3)" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 transition">샘플 3 (원재료 쪼개기 + 식물성 보완)</button>
+          <button type="button" onclick="loadSample(4)" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200 transition">샘플 4 (고당류·저함량 간식류)</button>
+          <button type="button" onclick="loadSample(5)" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 transition">샘플 5 (유리아미노산 스파이킹 의심)</button>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+          <button type="button" onclick="clearInput()" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 px-3.5 py-2 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition">초기화</button>
+          <button type="button" onclick="runAnalysisFromInput(true)" class="text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-xl transition">분석하기</button>
+        </div>
+      </div>
+
+      <!-- Truncated Allergy Notice Indicator -->
+      <div id="truncatedNoticeBox" class="hidden text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5"></div>
+    </section>
+
+    <!-- Two-Column Results Panel: Left = 당류·감미료, Right = 단백질 품질 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT (5 cols): 당류·감미료 판독 결과 -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-6 rounded-full bg-rose-500 inline-block"></span>
+            <span>당류·감미료 판독 결과</span>
+          </h2>
+          <div class="flex items-center gap-1.5 text-xs font-bold">
+            <span id="sugarCount1" class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800">1그룹 0</span>
+            <span id="sugarCount2" class="px-2 py-0.5 rounded-lg bg-orange-100 text-orange-800">2그룹 0</span>
+            <span id="sugarCount3" class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">3그룹 0</span>
+          </div>
+        </div>
+
+        <div id="sugarSummaryBanner" class="rounded-2xl border p-4 bg-slate-50 border-slate-200">
+          <div class="flex items-start gap-3">
+            <div id="sugarSummaryBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 shrink-0">대기</div>
+            <div class="min-w-0 flex-1">
+              <h3 id="sugarSummaryTitle" class="text-sm font-bold text-slate-900">원재료명을 입력하면 당류 분석이 표시됩니다.</h3>
+              <p id="sugarSummaryDesc" class="text-xs text-slate-500 mt-1 leading-relaxed">1그룹(고혈당 당류), 2그룹(저혈당/당알코올), 3그룹(대체감미료)으로 분류합니다.</p>
+              <div id="sugarMaskedInfo" class="hidden mt-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="rounded-xl border border-rose-200 bg-rose-50/30 overflow-hidden">
+            <div class="bg-rose-50 border-b border-rose-100 px-3 py-2 flex items-center justify-between">
+              <span class="font-bold text-rose-950 text-xs">1그룹 · 고혈당 당류</span>
+              <span id="sugarBadge1" class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">0건</span>
+            </div>
+            <div id="sugarList1" class="p-3 space-y-2"></div>
+          </div>
+
+          <div class="rounded-xl border border-orange-200 bg-orange-50/30 overflow-hidden">
+            <div class="bg-orange-50 border-b border-orange-100 px-3 py-2 flex items-center justify-between">
+              <span class="font-bold text-orange-950 text-xs">2그룹 · 저혈당·당알코올</span>
+              <span id="sugarBadge2" class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-600 text-white">0건</span>
+            </div>
+            <div id="sugarList2" class="p-3 space-y-2"></div>
+          </div>
+
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/30 overflow-hidden">
+            <div class="bg-emerald-50 border-b border-emerald-100 px-3 py-2 flex items-center justify-between">
+              <span class="font-bold text-emerald-950 text-xs">3그룹 · 대체감미료</span>
+              <span id="sugarBadge3" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">0건</span>
+            </div>
+            <div id="sugarList3" class="p-3 space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT (7 cols): 단백질 품질 판독 결과 -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4 overflow-visible">
+        <!-- Header with Dual Tooltips sharing right-0 relative anchor -->
+        <div class="flex items-center justify-between gap-2 flex-wrap relative" id="proteinHeaderAnchor">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-6 rounded-full bg-emerald-600 inline-block"></span>
+              <span>단백질 품질 판독 결과</span>
+            </h2>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <!-- Tooltip 1: 블랜드형 제품에 엄격함 -->
+              <div class="tooltip-group inline-flex items-center" data-tooltip="blend">
+                <button type="button" class="tooltip-trigger inline-flex items-center gap-1" aria-expanded="false">
+                  <span>블랜드형 제품에 엄격함</span>
+                </button>
+                <div class="speech-bubble" role="tooltip">
+                  <div class="text-[15px] font-bold text-amber-300 pb-2.5 mb-3 border-b border-slate-700">
+                    블랜드형 제품 판독 시 참고하세요
+                  </div>
+                  <div class="space-y-3 text-[14px] leading-[1.65] text-slate-200">
+                    <div>
+                      <div class="font-bold text-white">1. 단백질 외 일반 재료가 함께 섞여 있을 수 있습니다</div>
+                      <p class="text-slate-300 mt-1">블랜드 괄호 안에 코코아분말, 설탕, 유화제 같은 비단백 원료가 함께 묶여 있어도 라벨 텍스트만으로는 순수 단백질의 실제 점유율을 따로 분리하기 어렵습니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 초코블랜드[코코아분말, 설탕, 분리유청단백] → 실제 유청 비중은 보이는 순서보다 적을 수 있음
+                      </div>
+                    </div>
+                    <div>
+                      <div class="font-bold text-white">2. 괄호 안 %는 블랜드 내부 구성비 기준으로 엄격히 환산합니다</div>
+                      <p class="text-slate-300 mt-1">괄호 안 숫자를 완제품 전체 비율로 그대로 계산하면 함량이 과대평가될 수 있습니다. 괄호 안 전체 합이 바깥 블랜드 %와 일치하는 경우를 제외하면 블랜드(100%) 내 구성비로 보아 바깥 비율을 곱해 환산합니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 초코블랜드 50%[코코아분말, 분리유청 30%, 분리대두 30%] → 각각 15%로 환산
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <span class="text-slate-300 text-xs select-none">|</span>
+
+              <!-- Tooltip 2: 함량 미표기시 엄격함 -->
+              <div class="tooltip-group inline-flex items-center" data-tooltip="implicit">
+                <button type="button" class="tooltip-trigger inline-flex items-center gap-1" aria-expanded="false">
+                  <span>함량 미표기시 엄격함</span>
+                </button>
+                <div class="speech-bubble" role="tooltip">
+                  <div class="text-[15px] font-bold text-amber-300 pb-2.5 mb-3 border-b border-slate-700">
+                    함량(%)이 적혀 있지 않을 때 이렇게 계산합니다
+                  </div>
+                  <div class="space-y-3 text-[14px] leading-[1.65] text-slate-200">
+                    <div>
+                      <div class="font-bold text-white">1. 바깥 순서 감쇠 및 4번째부터 제외합니다</div>
+                      <p class="text-slate-300 mt-1">%가 생략된 경우 1~3번째 단백질 블록에도 <span class="font-mono text-amber-200">0.2<sup>k</sup></span>(약 80.6% : 16.1% : 3.2%) 보수적 가중치를 부여하고, 4번째 블록부터는 미량으로 보아 계산에서 제외합니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 분리대두, 분리유청(미표기) → 대두 약 83.3% : 유청 약 16.7%로 엄격 반영
+                      </div>
+                    </div>
+                    <div>
+                      <div class="font-bold text-white">2. 블랜드 괄호 안 1번 원료를 약 80%로 보수적 추정합니다</div>
+                      <p class="text-slate-300 mt-1">비율 미표기 블랜드 괄호 내부도 동일하게 상위 3개에만 <span class="font-mono text-amber-200">0.2<sup>m</sup></span>(약 80.6% : 16.1% : 3.2%)을 적용해, 저가 단백질을 맨 앞에 두고 유청을 소량 섞는 배합을 엄격히 걸러냅니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 혼합단백[대두단백, 분리유청] → 대두 약 83.3% : 유청 약 16.7%로 엄격 반영
+                      </div>
+                    </div>
+                    <div>
+                      <div class="font-bold text-white">3. 일부 % 표기 시 앞·뒤 원료 비중을 단조 제한합니다</div>
+                      <p class="text-slate-300 mt-1">일부 원료만 %가 적혀 있어도 함량 순 원칙에 따라 뒷순서 미표기 원료는 앞 원료보다 클 수 없고, 앞선 미표기 원료는 뒤 원료보다 작을 수 없도록 상·하한을 제한합니다.</p>
+                      <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">
+                        <span class="text-amber-300 font-semibold">예:</span> 분리대두 30%, 분리유청(미표기) → 유청은 최대 30% 이하로 상한 제한
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <span id="proteinDetectedCount" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">검출 0종</span>
+        </div>
+
+        <!-- Protein Summary Card -->
+        <div id="proteinSummaryCard" class="rounded-2xl border p-4 sm:p-5 bg-slate-50 border-slate-200 transition-all overflow-visible">
+          <div class="flex items-start gap-3.5">
+            <div id="proteinGradeBadge" class="px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-600 font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px]">
+              대기
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="proteinWeightedRankBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-900 text-white">가중 평균: -</span>
+                <span id="proteinWeightModeBadge" class="hidden text-xs font-semibold px-2.5 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200">-</span>
+                <span id="proteinBlendBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">블랜드형 제품</span>
+              </div>
+              <h3 id="proteinSummaryTitle" class="text-sm sm:text-base font-bold text-slate-900 mt-1.5">원재료명을 입력하면 단백질 품질 분석이 표시됩니다.</h3>
+              <p id="proteinSummaryDesc" class="text-xs text-slate-500 mt-0.5 leading-relaxed">근합성 효율 1~9순위와 배합비(% 또는 계층 순서 가중치)를 종합 판독합니다.</p>
+              <div id="proteinMaskedInfo" class="hidden mt-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Context Alerts -->
+        <div id="proteinAlerts" class="space-y-2 hidden"></div>
+
+        <!-- Detected Protein Items List -->
+        <div class="rounded-xl border border-slate-200 overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between flex-wrap gap-2">
+            <span class="font-bold text-slate-800 text-xs sm:text-sm">검출된 단백질 원재료 상세</span>
+            <div class="flex items-center gap-2.5 text-xs text-slate-500">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>1~3위</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>4~5위</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>6~8위</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>9위</span>
+            </div>
+          </div>
+          <div id="proteinItemList" class="p-3.5 space-y-2.5 bg-white"></div>
+        </div>
+
+        <!-- Free Amino Spiking (9B) Guidance Box -->
+        <div id="spikingGuidanceBox" class="hidden rounded-xl bg-slate-900 text-slate-100 border border-slate-700 p-4 space-y-1.5">
+          <div class="text-sm font-bold text-amber-300">유리아미노산 검출 — 영양성분표(g) 교차 확인 권장</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            단독 유리아미노산(L-글루타민·글리신·타우린·알라닌·아르기닌)은 법적 조단백질 수치(g)에 합산되지만 완전단백질 합성에 온전히 쓰이지 않습니다.
+            <strong class="text-white">① 영양성분표의 총 단백질(g) 대비 유청·대두 등 온전한 단백질 비중이 충분한지</strong>,
+            <strong class="text-white">② 동일 스펙 제품 대비 단백질 1g당 단가가 비정상적으로 낮지 않은지</strong> 함께 대조하세요.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 원문 하이라이트 분석 -->
+    <section id="highlightSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-2.5 h-6 rounded-full bg-indigo-600 inline-block"></span>
+          <span>원문 하이라이트 분석</span>
+        </h2>
+        <span class="text-xs text-slate-500">엔진 전처리·마스킹·5위 승격·9B 스파이킹 상태와 실시간 동기화</span>
+      </div>
+
+      <!-- Compact Color Legend (범례) -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700 mr-0.5">당류:</span>
+          <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-semibold">1그룹(고혈당)</span>
+          <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200 font-semibold">2그룹(당알코올)</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold">3그룹(대체감미료)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700 mr-0.5">단백질:</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold">1~3위(우수)</span>
+          <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-300 font-semibold">4~5위(무난/승격)</span>
+          <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">6~8위(낮음)</span>
+          <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold">9위(극저 · <span class="underline decoration-dashed decoration-rose-600 underline-offset-2">9B 유리아미노산</span>)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700 mr-0.5">특수:</span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium">예외 마스킹</span>
+          <span class="text-slate-400 line-through font-medium">제외된 알레르기·주의 문구</span>
+        </div>
+      </div>
+
+      <!-- Highlighted Output Box -->
+      <div id="highlightOutput" class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm text-slate-800 leading-8 break-words">
+        <span class="text-slate-400 text-xs">원재료명을 입력하면 원문 하이라이트 분석 결과가 표시됩니다.</span>
+      </div>
+    </section>
+
+    <!-- Bottom Reference Tables -->
+    <section id="referenceSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">전체 분류 기준표 및 판정 알고리즘</h3>
+          <p class="text-xs text-slate-500 mt-0.5">단백질 근합성 1~9순위·가중치 규칙 및 당류·감미료 1~3그룹 기준을 확인하세요.</p>
+        </div>
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start sm:self-center">
+          <button type="button" id="refTabProtein" onclick="setRefTab('protein')" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition">단백질 근합성 기준표</button>
+          <button type="button" id="refTabSugar" onclick="setRefTab('sugar')" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">당류·감미료 기준표</button>
+        </div>
+      </div>
+      <div id="referenceBody" class="p-4 sm:p-6 bg-slate-50/40"></div>
+    </section>
+
+  </main>
+
+  <!-- Toast -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastMessage" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg">알림</div>
+  </div>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400 border-t border-slate-200/70 mt-6">
+    단백질 · 당류 원재료명 정밀 판독기 · 식약처 원재료명 표시기준 및 근합성 효율 문헌 기반 분석 도구
+  </footer>
+
+  <script>
+    /* =========================================================================
+       0. 샘플 프리셋 & 기준 사전 정의 (SSOT)
+    ========================================================================= */
+    const SAMPLES = {
+      1: "단백질혼합분말(분리대두단백분말(ISP/외국산), 가수분해유청단백분말(WPH(미국), 레시틴)), 알룰로스, 코코아분말, 난소화성말토덱스트린, 스테비올배당체",
+      2: "초코블랜드 50%[코코아분말, 분리유청단백 30%, 분리대두단백 30%], 에리스리톨, 아몬드분말",
+      3: "분리완두단백(프랑스산), 분리완두단백(캐나다산), 쌀단백분말, 말티톨, 수크랄로스",
+      4: "설탕, 물엿, 팜유, 코코아분말, 버터, 분리유청단백",
+      5: "분리유청단백(WPI90, 우유 함유), L-Glutamine, 타우린, 카제인나트륨, 탈지분유, 코코아분말, 아세설팜칼륨 / 우유, 대두 함유 ※ 이 제품은 알류, 밀, 땅콩을 사용한 제품과 같은 제조시설에서 제조"
+    };
+
+    const SUGAR_MASK_KEYWORDS = [
+      '난소화성말토덱스트린', '시클로덱스트린', '사이클로덱스트린'
+    ];
+
+    const PROTEIN_MASK_KEYWORDS = [
+      '카제인나트륨', '탈지분유', '전지분유'
+    ];
+
+    const SUGAR_TIER_META = {
+      1: {
+        label: '1그룹 · 고혈당 당류',
+        refTextCls: 'text-rose-700',
+        highlightCls: 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-semibold mx-0.5',
+        desc: '혈당지수(GI)가 높은 정제당·전분당·시럽류 (말토덱스트린 등 다당류는 법적 당류 0g 표기 가능)'
+      },
+      2: {
+        label: '2그룹 · 저혈당·당알코올',
+        refTextCls: 'text-orange-700',
+        highlightCls: 'px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200 font-semibold mx-0.5',
+        desc: '영양성분표상 당류로 표기되지 않아 저당·무설탕 제품에 숨어 있을 수 있으나, 말티톨·이소말토올리고당·폴리글리시톨시럽 등은 실제 혈당 상승 주의'
+      },
+      3: {
+        label: '3그룹 · 대체감미료',
+        refTextCls: 'text-emerald-700',
+        highlightCls: 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold mx-0.5',
+        desc: '혈당 및 인슐린 반응에 거의 영향을 주지 않는 저칼로리·무칼로리 대체감미료'
+      }
+    };
+
+    const SUGAR_DB = [
+      // Tier 1: 고혈당 당류
+      { tier: 1, name: '설탕', aliases: ['백설탕', '정백당', '유기농설탕', '사탕수수당', '원당', '흑설탕', '갈색설탕', '설탕', 'Sugar', 'Cane Sugar', 'Brown Sugar'] },
+      { tier: 1, name: '물엿', aliases: ['옥수수물엿', '쌀물엿', '물엿', 'Corn Syrup'] },
+      { tier: 1, name: '액상과당', aliases: ['고과당콘시럽', '액상과당', '기타과당', 'High Fructose Corn Syrup'] },
+      { tier: 1, name: '결정과당', aliases: ['결정과당', 'Fructose'] },
+      { tier: 1, name: '포도당', aliases: ['결정포도당', '정제포도당', '포도당', '덱스트로스', 'Dextrose', 'Glucose'] },
+      { tier: 1, name: '말토덱스트린', aliases: ['말토덱스트린', 'Maltodextrin'], hiddenSugar: true },
+      { tier: 1, name: '조청·꿀·시럽·과즙', aliases: ['조청', '꿀', '벌꿀', '농축과즙', '과즙농축액', '메이플시럽', '코코넛슈가', 'Honey', 'Maple Syrup', 'Coconut Sugar'] },
+
+      // Tier 2: 저혈당·당알코올
+      { tier: 2, name: '말티톨', aliases: ['말티톨시럽', '말티톨', 'Maltitol'], hiddenSugar: true },
+      { tier: 2, name: '소르비톨', aliases: ['D-소비톨액', 'D-소비톨', '소르비톨', '소비톨', '솔비톨', 'Sorbitol'], hiddenSugar: true },
+      { tier: 2, name: '자일리톨', aliases: ['자일리톨', 'Xylitol'] },
+      { tier: 2, name: '이소말트', aliases: ['이소말트', 'Isomalt'] },
+      { tier: 2, name: '만니톨', aliases: ['만니톨', 'Mannitol'] },
+      { tier: 2, name: '이소말토올리고당', aliases: ['이소말토올리고당', 'Isomaltooligosaccharide'], hiddenSugar: true },
+      { tier: 2, name: '프락토올리고당', aliases: ['프락토올리고당', 'Fructooligosaccharide'] },
+      { tier: 2, name: '갈락토올리고당', aliases: ['갈락토올리고당', 'Galactooligosaccharide'] },
+      { tier: 2, name: '올리고당', aliases: ['올리고당분말', '올리고당', 'Oligosaccharide'] },
+      { tier: 2, name: '폴리글리시톨시럽', aliases: ['폴리글리시톨시럽', 'Polyglycitol Syrup'], hiddenSugar: true },
+
+      // Tier 3: 대체감미료
+      { tier: 3, name: '알룰로스', aliases: ['결정알룰로스', '알룰로스액', '알룰로스', '알룰로오스', 'Allulose'] },
+      { tier: 3, name: '에리스리톨', aliases: ['에리스리톨', '에리트리톨', 'Erythritol'] },
+      { tier: 3, name: '스테비올배당체', aliases: ['스테비올배당체', '효소처리스테비아', '스테비아추출물', '스테비아', 'Stevia', 'Steviol Glycosides'] },
+      { tier: 3, name: '수크랄로스', aliases: ['수크랄로스', 'Sucralose'] },
+      { tier: 3, name: '아세설팜칼륨', aliases: ['아세설팜칼륨', '아세설팜K', 'Acesulfame Potassium', 'Acesulfame K'] },
+      { tier: 3, name: '나한과추출물', aliases: ['나한과추출분말', '나한과추출물', '몽크프루트', 'Monk Fruit'] },
+      { tier: 3, name: '아스파탐', aliases: ['아스파탐', 'Aspartame'] },
+      { tier: 3, name: '사카린나트륨', aliases: ['사카린나트륨', 'Saccharin'] },
+      { tier: 3, name: '타가토스', aliases: ['타가토스', 'Tagatose'] }
+    ];
+
+    const PROTEIN_DB = [
+      // 1위: 유청단백
+      { rank: 1, canonical: '분리유청단백', aliases: ['분리유청단백분말', '분리유청단백질', '분리유청단백', 'Whey Protein Isolate', 'WPI90', 'WPI-90', 'WPI85', 'WPI'] },
+      { rank: 1, canonical: '가수분해유청단백', aliases: ['가수분해유청단백분말', '가수분해유청단백', 'Whey Protein Hydrolysate', 'Hydrolyzed Whey Protein', 'WPH80', 'WPH-80', 'WPH'] },
+      { rank: 1, canonical: '농축유청단백', aliases: ['농축유청단백분말', '농축유청단백질', '농축유청단백', 'Whey Protein Concentrate', 'WPC80', 'WPC-80', 'WPC70', 'WPC'] },
+      { rank: 1, canonical: '유청단백', aliases: ['유청단백크리스프', '유청단백분말', '유청단백질', '유청단백', 'Whey Protein'] },
+
+      // 2위: 우유·카제인
+      { rank: 2, canonical: '분리우유단백', aliases: ['분리우유단백분말', '분리우유단백', 'Milk Protein Isolate', 'MPI85', 'MPI'] },
+      { rank: 2, canonical: '농축우유단백', aliases: ['농축우유단백분말', '농축우유단백', 'Milk Protein Concentrate', 'MPC85', 'MPC80', 'MPC'] },
+      { rank: 2, canonical: '미셀라카제인', aliases: ['미셀라카제인', 'Micellar Casein'] },
+      { rank: 2, canonical: '카제인단백', aliases: ['카제인칼슘', '카제인단백', '카제인', 'Calcium Caseinate', 'Casein'] },
+      { rank: 2, canonical: '우유단백', aliases: ['우유단백분말', '우유단백', '유단백분말', '유단백', 'Milk Protein'] },
+
+      // 3위: 난백·동물성
+      { rank: 3, canonical: '난백단백', aliases: ['계란흰자단백', '난백단백', '난백분말', '건조난백', '알부민', 'Egg White Protein', 'Egg Albumin'] },
+      { rank: 3, canonical: '소고기단백', aliases: ['소고기단백', 'Beef Protein Isolate', 'Beef Protein'] },
+
+      // 4위: 대두단백
+      { rank: 4, canonical: '분리대두단백', aliases: ['분리대두단백분말', '분리대두단백질', '분리대두단백', 'Soy Protein Isolate', 'Isolated Soy Protein', 'ISP90', 'ISP-90', 'ISP'] },
+      { rank: 4, canonical: '농축대두단백', aliases: ['농축대두단백분말', '농축대두단백', 'Soy Protein Concentrate', 'SPC'] },
+      { rank: 4, canonical: '대두단백', aliases: ['대두단백크리스프', '대두단백너겟', '대두단백분말', '대두단백', 'Soy Protein'] },
+
+      // 6위: 단독 완두
+      { rank: 6, canonical: '분리완두단백', aliases: ['분리완두단백분말', '분리완두단백', '완두단백분말', '완두단백', 'Pea Protein Isolate', 'Pea Protein'], tag: 'pea' },
+
+      // 7위: 곡물·견과·글루텐·모호 표기 (특정 제품/맛 하드코딩 제외)
+      { rank: 7, canonical: '쌀단백', aliases: ['쌀단백분말', '현미단백분말', '현미단백', '쌀단백', 'Brown Rice Protein', 'Rice Protein'], tag: 'grain' },
+      { rank: 7, canonical: '귀리단백', aliases: ['귀리단백분말', '귀리단백', 'Oat Protein'], tag: 'grain' },
+      { rank: 7, canonical: '햄프단백', aliases: ['햄프씨드단백', '햄프단백', 'Hemp Protein'] },
+      { rank: 7, canonical: '호박씨단백', aliases: ['호박씨단백', 'Pumpkin Seed Protein'] },
+      { rank: 7, canonical: '밀글루텐', aliases: ['활성밀글루텐', '밀글루텐', '밀단백', 'Wheat Gluten', 'Vital Wheat Gluten'] },
+      { rank: 7, canonical: '복합단백', aliases: ['단백질혼합분말', '단백질블랜드', '복합식물성단백', '식물성단백', '복합단백', '혼합단백'], ambiguous: true, uiTag: '출처 불명확' },
+
+      // 8위: 저순도 유청분말
+      { rank: 8, canonical: '유청분말', aliases: ['탈염유청분말', '스위트유청분말', '유청분말', 'Sweet Whey Powder', 'Whey Powder'], uiTag: '저순도·유당 주의' },
+
+      // 9위: 9A 구조단백질
+      { rank: 9, canonical: '피쉬콜라겐', aliases: ['저분자피쉬콜라겐', '피쉬콜라겐', '어류콜라겐', 'Fish Collagen', 'Marine Collagen'], subType: '9A', uiTag: '9A 구조단백·근합성 극저' },
+      { rank: 9, canonical: '콜라겐', aliases: ['저분자콜라겐', '콜라겐펩타이드', '콜라겐', 'Collagen Peptides', 'Collagen'], subType: '9A', uiTag: '9A 구조단백·근합성 극저' },
+      { rank: 9, canonical: '젤라틴', aliases: ['돈피젤라틴', '우피젤라틴', '젤라틴', 'Gelatin'], subType: '9A', uiTag: '9A 구조단백·근합성 극저' },
+
+      // 9위: 9B 유리아미노산 스파이킹 의심군
+      { rank: 9, canonical: 'L-글루타민', aliases: ['L-글루타민', '글루타민'], regex: /\b(?:L[-\s]?)?Glutamine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' },
+      { rank: 9, canonical: '글리신', aliases: ['L-글리신', '글리신'], regex: /\b(?:L[-\s]?)?Glycine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' },
+      { rank: 9, canonical: '타우린', aliases: ['타우린'], regex: /\bTaurine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' },
+      { rank: 9, canonical: 'L-알라닌', aliases: ['L-알라닌', '알라닌'], regex: /\b(?:L[-\s]?)?Alanine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' },
+      { rank: 9, canonical: 'L-아르기닌', aliases: ['L-아르기닌', '아르기닌'], regex: /\b(?:L[-\s]?)?Arginine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' }
+    ];
+
+    const FREE_AMINO_9B_EN_REGEX = /\b(?:L[-\s]?)?(?:Glutamine|Glycine|Taurine|Alanine|Arginine)\b/i;
+
+    /* =========================================================================
+       1. Step 1: 전처리(괄호 깊이 0 기준 알레르기 절단·마스킹) & 괄호 스택 파서
+    ========================================================================= */
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function buildKeywordRegex(kw, flags = 'gi') {
+      const isAscii = /^[A-Za-z0-9\-\s]+$/.test(kw);
+      return isAscii
+        ? new RegExp(`(?<![A-Za-z])${escapeRegExp(kw)}(?![A-Za-z])`, flags)
+        : new RegExp(escapeRegExp(kw), flags);
+    }
+
+    /**
+     * 공용 전처리 함수:
+     * 괄호 깊이 depth === 0인 최상위 위치에서만 알레르기·제조시설 안내 문구를 절단하여
+     * 괄호 내 '(WPI90, 우유 함유)' 및 복합어 '유청단백함유분말'이 잘리지 않도록 보존
+     */
+    function preprocessRawText(raw) {
+      const text = String(raw || '');
+      const openSet = new Set(['(', '[', '{']);
+      const closeSet = new Set([')', ']', '}']);
+
+      // 각 인덱스별 괄호 깊이 계산
+      const depths = new Array(text.length).fill(0);
+      let depth = 0;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (openSet.has(ch)) {
+          depth++;
+          depths[i] = depth;
+        } else if (closeSet.has(ch)) {
+          depths[i] = depth;
+          depth = Math.max(0, depth - 1);
+        } else {
+          depths[i] = depth;
+        }
+      }
+
+      const patterns = [
+        /※/g,
+        /(?:\/|\||•|\n)\s*[^,\n]*(?:함유|포함)/g,
+        /알레르기/g,
+        /제조시설/g,
+        /이\s*제품은/g,
+        /(?:^|[\s,/|•])\S*\s*함유(?=$|[\s.,/|•])/g
+      ];
+
+      let splitIndex = text.length;
+      for (const re of patterns) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          if (depths[m.index] === 0 && m.index < splitIndex) {
+            splitIndex = m.index;
+            break;
+          }
+        }
+      }
+
+      return {
+        activeText: text.slice(0, splitIndex),
+        truncatedText: text.slice(splitIndex),
+        splitIndex
+      };
+    }
+
+    function applyMasking(text, keywords) {
+      let masked = text;
+      const found = [];
+      const sorted = [...keywords].sort((a, b) => b.length - a.length);
+      for (const kw of sorted) {
+        const re = buildKeywordRegex(kw, 'gi');
+        if (re.test(masked)) {
+          found.push(kw);
+          masked = masked.replace(re, ' ');
+        }
+      }
+      return { maskedText: masked, maskedFound: found };
+    }
+
+    /**
+     * 괄호 스택 파서: 중첩·미닫힘 괄호를 안전하게 처리하여 최상위 콤마 블록 분리
+     */
+    function splitTopLevelBlocks(text) {
+      const blocks = [];
+      const stack = [];
+      const openToClose = { '(': ')', '[': ']', '{': '}' };
+      const closeSet = new Set([')', ']', '}']);
+      let start = 0;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (openToClose[ch]) {
+          stack.push(openToClose[ch]);
+        } else if (closeSet.has(ch)) {
+          for (let s = stack.length - 1; s >= 0; s--) {
+            if (stack[s] === ch) {
+              stack.length = s;
+              break;
+            }
+          }
+        } else if ((ch === ',' || ch === '\n') && stack.length === 0) {
+          const part = text.slice(start, i).trim();
+          if (part) blocks.push(part);
+          start = i + 1;
+        }
+      }
+      const tail = text.slice(start).trim();
+      if (tail) blocks.push(tail);
+
+      return blocks.map((raw, idx) => ({
+        raw,
+        pos1Based: idx + 1
+      }));
+    }
+
+    /**
+     * 다중 괄호 스택 추출기: 연속 괄호((...)(...), (...)[...]) 및 중첩·미닫힘 괄호 분리
+     */
+    function extractTopLevelBrackets(blockText) {
+      const openToClose = { '(': ')', '[': ']', '{': '}' };
+      const closeSet = new Set([')', ']', '}']);
+      const stack = [];
+      const bracketGroups = [];
+      const outerChunks = [];
+      let firstOpen = -1;
+      let groupStart = -1;
+      let outerStart = 0;
+
+      for (let i = 0; i < blockText.length; i++) {
+        const ch = blockText[i];
+        if (openToClose[ch]) {
+          if (stack.length === 0) {
+            if (firstOpen === -1) firstOpen = i;
+            outerChunks.push(blockText.slice(outerStart, i));
+            groupStart = i + 1;
+          }
+          stack.push(openToClose[ch]);
+        } else if (closeSet.has(ch) && stack.length > 0) {
+          for (let s = stack.length - 1; s >= 0; s--) {
+            if (stack[s] === ch) {
+              stack.length = s;
+              break;
+            }
+          }
+          if (stack.length === 0 && groupStart !== -1) {
+            const content = blockText.slice(groupStart, i).trim();
+            if (content) bracketGroups.push(content);
+            groupStart = -1;
+            outerStart = i + 1;
+          }
+        }
+      }
+
+      if (stack.length > 0 && groupStart !== -1) {
+        const content = blockText.slice(groupStart).trim();
+        if (content) bracketGroups.push(content);
+      } else {
+        outerChunks.push(blockText.slice(outerStart));
+      }
+
+      const baseName = firstOpen === -1 ? blockText.trim() : blockText.slice(0, firstOpen).trim();
+      const outerText = outerChunks.join(' ').trim();
+
+      return {
+        baseName,
+        outerText,
+        bracketGroups,
+        hasBracket: bracketGroups.length > 0
+      };
+    }
+
+    function extractExplicitPercent(text) {
+      if (!text) return null;
+      const m = text.match(/(\d+(?:\.\d+)?)\s*%/);
+      if (!m) return null;
+      const val = parseFloat(m[1]);
+      return Number.isFinite(val) && val > 0 ? val : null;
+    }
+
+    /* =========================================================================
+       2. Step 1~2: 공용 당류 비중첩 매처 & 단백질 매칭 함수
+    ========================================================================= */
+    const SORTED_SUGAR_CANDIDATES = SUGAR_DB
+      .flatMap(entry => entry.aliases.map(alias => ({ alias, entry })))
+      .sort((a, b) => b.alias.length - a.alias.length);
+
+    const SORTED_PROTEIN_CANDIDATES = PROTEIN_DB
+      .flatMap(entry => entry.aliases.map(alias => ({ alias, entry })))
+      .sort((a, b) => b.alias.length - a.alias.length);
+
+    /**
+     * 공용 비중첩 당류 매처:
+     * analyzeSugars와 renderHighlightUI가 동일한 긴 별칭 우선·비중첩 결과를 공유
+     * (예: 이소말토올리고당 검출 시 하위 '올리고당' 중복 카운트 차단)
+     */
+    function findNonOverlappingSugarMatches(text) {
+      if (!text || !text.trim()) return [];
+      const rawMatches = [];
+      for (const { alias, entry } of SORTED_SUGAR_CANDIDATES) {
+        const re = buildKeywordRegex(alias, 'gi');
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          if (!m[0]) break;
+          rawMatches.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            len: m[0].length,
+            entry
+          });
+        }
+      }
+
+      rawMatches.sort((a, b) => {
+        if (a.start !== b.start) return a.start - b.start;
+        return b.len - a.len;
+      });
+
+      const chosen = [];
+      let lastEnd = 0;
+      for (const sp of rawMatches) {
+        if (sp.start >= lastEnd) {
+          chosen.push(sp);
+          lastEnd = sp.end;
+        }
+      }
+      return chosen;
+    }
+
+    function matchProteinInText(text) {
+      if (!text || !text.trim()) return null;
+
+      for (const { alias, entry } of SORTED_PROTEIN_CANDIDATES) {
+        const re = buildKeywordRegex(alias, 'i');
+        if (re.test(text)) {
+          return entry;
+        }
+      }
+
+      if (FREE_AMINO_9B_EN_REGEX.test(text)) {
+        for (const entry of PROTEIN_DB) {
+          if (entry.regex && entry.regex.test(text)) {
+            return entry;
+          }
+        }
+      }
+      return null;
+    }
+
+    function analyzeSugars(topBlocks) {
+      const grouped = { 1: [], 2: [], 3: [] };
+      const seen = { 1: new Set(), 2: new Set(), 3: new Set() };
+      const allDetected = [];
+      const maskedSet = new Set();
+
+      for (const blk of topBlocks) {
+        const { maskedText, maskedFound } = applyMasking(blk.raw, SUGAR_MASK_KEYWORDS);
+        maskedFound.forEach(k => maskedSet.add(k));
+
+        const matches = findNonOverlappingSugarMatches(maskedText);
+        const blockSeenNames = new Set();
+
+        for (const { entry } of matches) {
+          if (blockSeenNames.has(entry.name)) continue;
+          blockSeenNames.add(entry.name);
+          allDetected.push({ ...entry, pos1Based: blk.pos1Based });
+
+          if (!seen[entry.tier].has(entry.name)) {
+            seen[entry.tier].add(entry.name);
+            grouped[entry.tier].push({ ...entry, pos1Based: blk.pos1Based });
+          }
+        }
+      }
+
+      return {
+        grouped,
+        allDetected,
+        maskedFound: Array.from(maskedSet)
+      };
+    }
+
+    /* =========================================================================
+       3. Step 3~5: 공용 계층 가중치 계산기 & 단백질 판독 엔진
+    ========================================================================= */
+    const NON_PROTEIN_META_REGEX = /^(?:(?:대두|해바라기)?레시틴|유화제|Lecithin|국산|외국산|수입산|국내산|미국산|미국|스위스산|스위스|중국산|중국|네덜란드산|네덜란드|프랑스산|프랑스|캐나다산|캐나다|독일산|독일|뉴질랜드산|뉴질랜드|호주산|호주|아일랜드산|아일랜드|덴마크산|덴마크|벨기에산|벨기에|유럽산|영국산|영국|인도산|인도|브라질산|브라질|우유\s*함유|대두\s*함유)$/i;
+
+    /**
+     * 계층 공용 가중치 계산기 (최상위 블록 & 블랜드 괄호 내부 공용)
+     */
+    function computeTierWeights(slots, budget, decay, limitTop3ProteinsOnly = false) {
+      const n = slots.length;
+      const weights = new Array(n).fill(0);
+      if (n === 0 || budget <= 0) return weights;
+
+      const explicitIndices = [];
+      let sumExplicit = 0;
+      slots.forEach((s, i) => {
+        if (typeof s.explicitPct === 'number' && !isNaN(s.explicitPct)) {
+          explicitIndices.push(i);
+          sumExplicit += s.explicitPct;
+        }
+      });
+
+      // Case 1: 모든 슬롯에 %가 명시된 경우
+      if (explicitIndices.length === n) {
+        const scale = sumExplicit > budget ? budget / sumExplicit : 1;
+        return slots.map(s => s.explicitPct * scale);
+      }
+
+      // Case 2: %가 하나도 없는 순수 순서 감쇠 모드
+      if (explicitIndices.length === 0) {
+        let proteinSeen = 0;
+        const raw = slots.map((s, idx) => {
+          if (limitTop3ProteinsOnly) {
+            if (!s.isProtein) return 0;
+            if (proteinSeen >= 3) return 0;
+            const w = Math.pow(decay, proteinSeen);
+            proteinSeen++;
+            return w;
+          }
+          return idx < 3 ? Math.pow(decay, idx) : 0;
+        });
+        const rawSum = raw.reduce((a, b) => a + b, 0);
+        return rawSum > 0 ? raw.map(w => budget * (w / rawSum)) : weights;
+      }
+
+      // Case 3: 일부만 %가 명시된 경우 (partial_percent)
+      const remaining = Math.max(0, budget - sumExplicit);
+      const unlabeledIndices = [];
+      slots.forEach((s, i) => {
+        if (typeof s.explicitPct === 'number' && !isNaN(s.explicitPct)) {
+          weights[i] = s.explicitPct;
+        } else {
+          unlabeledIndices.push(i);
+        }
+      });
+
+      // 실제 슬롯 순번(idx) 기준 감쇠 배분
+      const rawUnlabeled = unlabeledIndices.map(idx => Math.pow(decay, idx));
+      const rawUnlabeledSum = rawUnlabeled.reduce((a, b) => a + b, 0);
+      unlabeledIndices.forEach((idx, k) => {
+        weights[idx] = rawUnlabeledSum > 0 ? remaining * (rawUnlabeled[k] / rawUnlabeledSum) : 0;
+      });
+
+      // 좌 -> 우 상한 캡 (뒤 미표기 원료는 앞 원료보다 클 수 없음)
+      for (let i = 1; i < n; i++) {
+        if (typeof slots[i].explicitPct !== 'number' && weights[i] > weights[i - 1]) {
+          weights[i] = weights[i - 1];
+        }
+      }
+
+      // 우 -> 좌 하한 캡 (앞 미표기 원료는 뒤 원료보다 작을 수 없음)
+      for (let i = n - 2; i >= 0; i--) {
+        if (typeof slots[i].explicitPct !== 'number' && weights[i] < weights[i + 1]) {
+          weights[i] = weights[i + 1];
+        }
+      }
+
+      // 우 -> 좌 하한 캡으로 총합이 budget을 초과한 경우에만 여유 미표기 슬롯에서 차감 보정
+      let total = weights.reduce((a, b) => a + b, 0);
+      if (total > budget + 1e-6) {
+        let excess = total - budget;
+        for (let iter = 0; iter < 5 && excess > 1e-6; iter++) {
+          let totalSlack = 0;
+          const slacks = new Array(n).fill(0);
+          for (let i = 0; i < n; i++) {
+            if (typeof slots[i].explicitPct === 'number') continue;
+            const floorVal = i < n - 1 ? weights[i + 1] : 0;
+            const slack = Math.max(0, weights[i] - floorVal);
+            slacks[i] = slack;
+            totalSlack += slack;
+          }
+          if (totalSlack <= 1e-9) break;
+          const ratio = Math.min(1, excess / totalSlack);
+          for (let i = 0; i < n; i++) {
+            if (slacks[i] > 0) {
+              const cut = slacks[i] * ratio;
+              weights[i] -= cut;
+              excess -= cut;
+            }
+          }
+        }
+      }
+
+      return weights;
+    }
+
+    /**
+     * 블랜드 괄호 내부 원료들의 완제품 대비 절대 비중 산출
+     */
+    function computeInnerBlendWeights(innerSlots, outerBlockWeight) {
+      const explicitSlots = innerSlots.filter(s => typeof s.explicitPct === 'number' && !isNaN(s.explicitPct));
+      const explicitCount = explicitSlots.length;
+
+      if (explicitCount === 0) {
+        return computeTierWeights(innerSlots, outerBlockWeight, 0.2, true);
+      }
+
+      const sumInnerExplicit = explicitSlots.reduce((acc, s) => acc + s.explicitPct, 0);
+      const allHavePct = explicitCount === innerSlots.length;
+      const isProductBasis = allHavePct && Math.abs(sumInnerExplicit - outerBlockWeight) < 0.05;
+      const innerBudget = isProductBasis ? outerBlockWeight : 100;
+
+      const innerLocalWeights = computeTierWeights(innerSlots, innerBudget, 0.2, false);
+      const scaleToProduct = outerBlockWeight / innerBudget;
+      return innerLocalWeights.map(w => w * scaleToProduct);
+    }
+
+    function consolidateInnerSlots(slots) {
+      const result = [];
+      for (const s of slots) {
+        if (!s.isProtein) {
+          result.push(s);
+          continue;
+        }
+        const currHasPct = s.explicitPct !== null;
+        let mergeTarget = null;
+
+        for (const prev of result) {
+          if (!prev.isProtein) continue;
+          if ((prev.explicitPct !== null) !== currHasPct) continue;
+          if (prev.mergedCanonicals.has(s.entry.canonical)) {
+            mergeTarget = prev;
+            break;
+          }
+        }
+
+        if (!mergeTarget && result.length > 0) {
+          const prev = result[result.length - 1];
+          if (
+            prev.isProtein &&
+            (prev.explicitPct !== null) === currHasPct &&
+            s.innerPos1Based - prev.innerPos1Based === 1 &&
+            prev.entry.rank === s.entry.rank
+          ) {
+            mergeTarget = prev;
+          }
+        }
+
+        if (mergeTarget) {
+          if (currHasPct) mergeTarget.explicitPct += s.explicitPct;
+          mergeTarget.mergedCount += s.mergedCount;
+          s.mergedCanonicals.forEach(c => mergeTarget.mergedCanonicals.add(c));
+          mergeTarget.rawText = `${mergeTarget.rawText}, ${s.rawText}`;
+        } else {
+          result.push(s);
+        }
+      }
+      return result;
+    }
+
+    function consolidateAllTopBlocks(blocks) {
+      const result = [];
+      for (const blk of blocks) {
+        if (blk.type !== 'single') {
+          result.push(blk);
+          continue;
+        }
+        const currHasPct = blk.explicitPct !== null;
+        let mergeTarget = null;
+
+        for (const prev of result) {
+          if (prev.type !== 'single') continue;
+          if ((prev.explicitPct !== null) !== currHasPct) continue;
+          if (prev.item.mergedCanonicals.has(blk.item.entry.canonical)) {
+            mergeTarget = prev;
+            break;
+          }
+        }
+
+        if (!mergeTarget && result.length > 0) {
+          const prev = result[result.length - 1];
+          if (
+            prev.type === 'single' &&
+            (prev.explicitPct !== null) === currHasPct &&
+            blk.pos1Based - prev.pos1Based === 1 &&
+            prev.item.entry.rank === blk.item.entry.rank
+          ) {
+            mergeTarget = prev;
+          }
+        }
+
+        if (mergeTarget) {
+          if (currHasPct) {
+            mergeTarget.explicitPct += blk.explicitPct;
+            mergeTarget.item.explicitPct += blk.explicitPct;
+          }
+          mergeTarget.item.mergedCount += blk.item.mergedCount;
+          blk.item.mergedCanonicals.forEach(c => mergeTarget.item.mergedCanonicals.add(c));
+          mergeTarget.item.rawText = `${mergeTarget.item.rawText}, ${blk.item.rawText}`;
+        } else {
+          result.push(blk);
+        }
+      }
+      return result;
+    }
+
+    function analyzeProteins(topBlocks, sugarResult) {
+      const maskedSet = new Set();
+      const rawAllBlocks = [];
+      const unwrappedWrappers = new Set();
+      let isBlendProduct = false;
+
+      for (const blk of topBlocks) {
+        const { maskedText, maskedFound } = applyMasking(blk.raw, PROTEIN_MASK_KEYWORDS);
+        maskedFound.forEach(k => maskedSet.add(k));
+
+        const { baseName, outerText, bracketGroups, hasBracket } = extractTopLevelBrackets(maskedText);
+        const outerPct = extractExplicitPercent(outerText);
+        const outerMatch = matchProteinInText(baseName);
+
+        if (hasBracket) {
+          const adoptedGroups = [];
+          for (const groupText of bracketGroups) {
+            const innerParts = splitTopLevelBlocks(groupText);
+            const innerSlots = [];
+            let proteinCount = 0;
+            let nonProteinGeneralCount = 0;
+
+            for (const part of innerParts) {
+              const pMatch = matchProteinInText(part.raw);
+              const partPct = extractExplicitPercent(part.raw);
+              if (pMatch) {
+                proteinCount++;
+                innerSlots.push({
+                  isProtein: true,
+                  entry: pMatch,
+                  rawText: part.raw,
+                  explicitPct: partPct,
+                  pos1Based: blk.pos1Based,
+                  innerPos1Based: part.pos1Based,
+                  mergedCount: 1,
+                  mergedCanonicals: new Set([pMatch.canonical])
+                });
+              } else if (part.raw && !NON_PROTEIN_META_REGEX.test(part.raw.trim())) {
+                nonProteinGeneralCount++;
+                innerSlots.push({
+                  isProtein: false,
+                  rawText: part.raw,
+                  explicitPct: partPct,
+                  pos1Based: blk.pos1Based,
+                  innerPos1Based: part.pos1Based
+                });
+              }
+            }
+
+            if (proteinCount > 0) {
+              adoptedGroups.push({ innerSlots, nonProteinGeneralCount });
+            }
+          }
+
+          if (adoptedGroups.length > 0) {
+            const allInnerSlots = adoptedGroups.flatMap(g => g.innerSlots);
+            const allInnerProteins = allInnerSlots.filter(s => s.isProtein);
+            const totalNonProteinGeneral = adoptedGroups.reduce((acc, g) => acc + g.nonProteinGeneralCount, 0);
+
+            const innerConcreteDifferent = allInnerProteins.filter(
+              d => !d.entry.ambiguous && (!outerMatch || d.entry.canonical !== outerMatch.canonical)
+            );
+            if (outerMatch && !outerMatch.ambiguous && innerConcreteDifferent.length === 0) {
+              rawAllBlocks.push({
+                type: 'single',
+                isProtein: true,
+                pos1Based: blk.pos1Based,
+                explicitPct: outerPct,
+                item: {
+                  entry: outerMatch,
+                  rawText: blk.raw,
+                  explicitPct: outerPct,
+                  pos1Based: blk.pos1Based,
+                  mergedCount: 1,
+                  mergedCanonicals: new Set([outerMatch.canonical])
+                }
+              });
+              continue;
+            }
+
+            const concreteInnerSlots = allInnerSlots.filter(s => !s.isProtein || !s.entry.ambiguous);
+            const hasConcreteProtein = concreteInnerSlots.some(s => s.isProtein);
+            if (hasConcreteProtein) {
+              if (outerMatch && outerMatch.ambiguous) {
+                unwrappedWrappers.add(outerMatch.canonical);
+              }
+              const consolidatedInner = consolidateInnerSlots(concreteInnerSlots);
+              const distinctCanonicals = new Set(
+                consolidatedInner.filter(x => x.isProtein).map(x => x.entry.canonical)
+              );
+
+              if (distinctCanonicals.size >= 2 || totalNonProteinGeneral > 0) {
+                isBlendProduct = true;
+              }
+
+              rawAllBlocks.push({
+                type: 'blend',
+                isProtein: true,
+                pos1Based: blk.pos1Based,
+                explicitPct: outerPct,
+                outerName: baseName || '혼합단백',
+                innerSlots: consolidatedInner
+              });
+              continue;
+            }
+          }
+
+          if (outerMatch) {
+            rawAllBlocks.push({
+              type: 'single',
+              isProtein: true,
+              pos1Based: blk.pos1Based,
+              explicitPct: outerPct,
+              item: {
+                entry: outerMatch,
+                rawText: blk.raw,
+                explicitPct: outerPct,
+                pos1Based: blk.pos1Based,
+                mergedCount: 1,
+                mergedCanonicals: new Set([outerMatch.canonical])
+              }
+            });
+          } else {
+            rawAllBlocks.push({
+              type: 'non_protein',
+              isProtein: false,
+              pos1Based: blk.pos1Based,
+              explicitPct: outerPct
+            });
+          }
+        } else if (outerMatch) {
+          rawAllBlocks.push({
+            type: 'single',
+            isProtein: true,
+            pos1Based: blk.pos1Based,
+            explicitPct: outerPct,
+            item: {
+              entry: outerMatch,
+              rawText: blk.raw,
+              explicitPct: outerPct,
+              pos1Based: blk.pos1Based,
+              mergedCount: 1,
+              mergedCanonicals: new Set([outerMatch.canonical])
+            }
+          });
+        } else {
+          rawAllBlocks.push({
+            type: 'non_protein',
+            isProtein: false,
+            pos1Based: blk.pos1Based,
+            explicitPct: outerPct
+          });
+        }
+      }
+
+      const consolidatedAllBlocks = consolidateAllTopBlocks(rawAllBlocks);
+      const proteinBlocks = consolidatedAllBlocks.filter(b => b.isProtein);
+
+      if (proteinBlocks.length === 0) {
+        return {
+          items: [],
+          maskedFound: Array.from(maskedSet),
+          weightedRank: null,
+          verdict: null,
+          weightMode: null,
+          isRank9Override: false,
+          isLowProteinPos: false,
+          isHighSugarLowProtein: false,
+          hasTopFreeAminoSpiking: false,
+          hasPeaGrainPromotion: false,
+          isDynamicRank5Promoted: false,
+          unwrappedWrappers,
+          isBlendProduct: false,
+          firstProteinPos1Based: null
+        };
+      }
+
+      proteinBlocks.forEach((blk, k) => {
+        blk.k = k;
+      });
+
+      // 최상위 가중치 산정 (단백질 블록 기준 모드 판별, 안팎 0.2 감쇠 통일)
+      const proteinExplicitCount = proteinBlocks.filter(b => b.explicitPct !== null).length;
+      let weightMode = 'order';
+
+      if (proteinExplicitCount === 0) {
+        weightMode = 'order';
+        const top3Sum = proteinBlocks.slice(0, 3).reduce((acc, _, k) => acc + Math.pow(0.2, k), 0);
+        consolidatedAllBlocks.forEach(blk => {
+          if (!blk.isProtein) {
+            blk.outerWeight = 0;
+          } else {
+            blk.outerWeight = blk.k <= 2 && top3Sum > 0 ? 100 * (Math.pow(0.2, blk.k) / top3Sum) : 0;
+          }
+        });
+      } else if (proteinExplicitCount === proteinBlocks.length) {
+        weightMode = 'percent';
+        const totalExplicit = proteinBlocks.reduce((acc, b) => acc + b.explicitPct, 0);
+        const scale = totalExplicit > 100 ? 100 / totalExplicit : 1;
+        consolidatedAllBlocks.forEach(blk => {
+          blk.outerWeight = blk.isProtein ? blk.explicitPct * scale : 0;
+        });
+      } else {
+        weightMode = 'partial_percent';
+        const topWeights = computeTierWeights(consolidatedAllBlocks, 100, 0.2, false);
+        consolidatedAllBlocks.forEach((blk, idx) => {
+          blk.outerWeight = topWeights[idx];
+        });
+      }
+
+      // 블랜드 내부 전개 및 최종 단백질 항목 리스트 생성
+      const flatItems = [];
+      for (const blk of proteinBlocks) {
+        if (blk.type === 'single') {
+          const it = blk.item;
+          flatItems.push({
+            ...it,
+            k: blk.k,
+            isBlendMember: false,
+            effectiveRank: it.entry.rank,
+            isPromoted: false,
+            isLateDamped: false,
+            weight: blk.outerWeight,
+            weightLabel: blk.outerWeight <= 0
+              ? `블록 #${blk.k + 1} · 가중치 제외`
+              : (blk.explicitPct !== null
+                  ? `블록 #${blk.k + 1} · 명시 ${blk.explicitPct}%`
+                  : (weightMode === 'partial_percent'
+                      ? `블록 #${blk.k + 1} · 추정 ${blk.outerWeight.toFixed(1)}%`
+                      : `블록 #${blk.k + 1} · 순서 가중치 (0.2^${blk.k})`))
+          });
+        } else {
+          const innerSlots = blk.innerSlots;
+          const innerWeights = blk.outerWeight > 0
+            ? computeInnerBlendWeights(innerSlots, blk.outerWeight)
+            : innerSlots.map(() => 0);
+
+          let proteinInnerIdx = 0;
+          innerSlots.forEach((slot, sIdx) => {
+            if (!slot.isProtein) return;
+            const m = proteinInnerIdx++;
+            const w = innerWeights[sIdx];
+            flatItems.push({
+              ...slot,
+              k: blk.k,
+              m,
+              isBlendMember: true,
+              effectiveRank: slot.entry.rank,
+              isPromoted: false,
+              isLateDamped: false,
+              weight: w,
+              weightLabel: w <= 0
+                ? `블록 #${blk.k + 1} · 가중치 제외`
+                : (slot.explicitPct !== null
+                    ? `블록 #${blk.k + 1}(${blk.outerWeight.toFixed(0)}%) · 내부 ${slot.explicitPct}% → ${w.toFixed(1)}%`
+                    : `블록 #${blk.k + 1} · 괄호 내 #${m + 1} (추정 ${w.toFixed(1)}%)`)
+            });
+          });
+        }
+      }
+
+      // Step 5-1: 완두 + 곡물 5위 동적 승격
+      const peaItems = flatItems.filter(it => it.entry.tag === 'pea');
+      const grainItems = flatItems.filter(it => it.entry.tag === 'grain');
+      const peaQualifies = peaItems.some(it => it.k <= 2 || (it.explicitPct !== null && it.explicitPct >= 15));
+      const grainQualifies = grainItems.some(it => it.k <= 2 || (it.explicitPct !== null && it.explicitPct >= 15));
+      let hasPeaGrainPromotion = false;
+
+      if (peaQualifies && grainQualifies) {
+        hasPeaGrainPromotion = true;
+        [...peaItems, ...grainItems].forEach(it => {
+          it.effectiveRank = 5;
+          it.isPromoted = true;
+        });
+      }
+
+      // Step 5-2: 후반부 9위 감쇠 (순서 모드, k >= 1, pos1Based >= 10, rank === 9)
+      if (weightMode === 'order') {
+        flatItems.forEach(it => {
+          if (it.k >= 1 && it.pos1Based >= 10 && it.entry.rank === 9 && it.weight > 0) {
+            it.weight *= 0.25;
+            it.isLateDamped = true;
+          }
+        });
+      }
+
+      // Step 5-3: 가중 평균 및 3단계 판정 + 9위 주원료(동률 포함) 강제 오버라이드
+      const activeItems = flatItems.filter(it => it.weight > 0);
+      const totalWeight = activeItems.reduce((acc, it) => acc + it.weight, 0);
+      const weightedRank = totalWeight > 0
+        ? activeItems.reduce((acc, it) => acc + it.effectiveRank * it.weight, 0) / totalWeight
+        : 9.0;
+
+      let verdict = '고려';
+      if (weightedRank <= 3.40) {
+        verdict = '추천';
+      } else if (weightedRank <= 5.50) {
+        verdict = '무난';
+      }
+
+      let isRank9Override = false;
+      if (activeItems.length > 0) {
+        const maxWeight = Math.max(...activeItems.map(it => it.weight));
+        const hasMaxRank9 = activeItems.some(
+          it => it.effectiveRank === 9 && Math.abs(it.weight - maxWeight) <= 1e-9
+        );
+        if (hasMaxRank9) {
+          verdict = '고려';
+          isRank9Override = true;
+        }
+      }
+
+      // Step 5-4: 교차 플래그 산출
+      const firstProteinPos1Based = proteinBlocks[0].pos1Based;
+      const isLowProteinPos = firstProteinPos1Based >= 6;
+      const hasTier1SugarTop3 = sugarResult.allDetected.some(s => s.tier === 1 && s.pos1Based <= 3);
+      const isHighSugarLowProtein = isLowProteinPos && hasTier1SugarTop3;
+      const hasTopFreeAminoSpiking = flatItems.some(it => it.entry.subType === '9B' && it.pos1Based <= 9);
+
+      return {
+        items: flatItems,
+        maskedFound: Array.from(maskedSet),
+        weightedRank,
+        verdict,
+        weightMode,
+        isRank9Override,
+        isLowProteinPos,
+        isHighSugarLowProtein,
+        hasTopFreeAminoSpiking,
+        hasPeaGrainPromotion,
+        isDynamicRank5Promoted: hasPeaGrainPromotion,
+        unwrappedWrappers,
+        isBlendProduct,
+        firstProteinPos1Based
+      };
+    }
+
+    /* =========================================================================
+       4. Step 6: UI 렌더링 (당류 · 단백질 · 원문 하이라이트 · 기준표)
+    ========================================================================= */
+    function renderSugarUI(sugarRes, hasInput) {
+      const c1 = sugarRes.grouped[1].length;
+      const c2 = sugarRes.grouped[2].length;
+      const c3 = sugarRes.grouped[3].length;
+      const hiddenInTier1 = sugarRes.grouped[1].filter(it => it.hiddenSugar).map(it => it.name);
+      const hiddenInTier2 = sugarRes.grouped[2].filter(it => it.hiddenSugar).map(it => it.name);
+
+      document.getElementById('sugarCount1').textContent = `1그룹 ${c1}`;
+      document.getElementById('sugarCount2').textContent = `2그룹 ${c2}`;
+      document.getElementById('sugarCount3').textContent = `3그룹 ${c3}`;
+      document.getElementById('sugarBadge1').textContent = `${c1}건`;
+      document.getElementById('sugarBadge2').textContent = `${c2}건`;
+      document.getElementById('sugarBadge3').textContent = `${c3}건`;
+
+      const banner = document.getElementById('sugarSummaryBanner');
+      const badge = document.getElementById('sugarSummaryBadge');
+      const title = document.getElementById('sugarSummaryTitle');
+      const desc = document.getElementById('sugarSummaryDesc');
+      const maskedInfo = document.getElementById('sugarMaskedInfo');
+
+      if (!hasInput) {
+        banner.className = 'rounded-2xl border p-4 bg-slate-50 border-slate-200';
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 shrink-0';
+        badge.textContent = '대기';
+        title.textContent = '원재료명을 입력하면 당류 분석이 표시됩니다.';
+        desc.textContent = '1그룹(고혈당 당류), 2그룹(저혈당/당알코올), 3그룹(대체감미료)으로 분류합니다.';
+        maskedInfo.classList.add('hidden');
+      } else if (c1 > 0) {
+        banner.className = 'rounded-2xl border p-4 bg-rose-50/70 border-rose-200';
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-600 text-white shrink-0';
+        badge.textContent = hiddenInTier1.length > 0 ? '숨은 고혈당 주의' : '고혈당 주의';
+        title.textContent = `1그룹 고혈당 당류가 ${c1}종 검출되었습니다.`;
+        desc.textContent = hiddenInTier1.length > 0
+          ? `${hiddenInTier1.join(', ')} 등은 영양성분표 '당류'에 표기되지 않아도 혈당을 빠르게 올리는 숨은 당류입니다.`
+          : '혈당을 빠르게 올리는 정제당·시럽류가 포함되어 있습니다. 원재료 앞순위에 있을수록 함량이 높습니다.';
+      } else if (c2 > 0) {
+        banner.className = 'rounded-2xl border p-4 bg-orange-50/70 border-orange-200';
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-orange-600 text-white shrink-0';
+        badge.textContent = hiddenInTier2.length > 0 ? '숨은 당류 주의' : '일부 주의';
+        title.textContent = `고혈당 당류는 없으나 2그룹 당알코올·올리고당이 ${c2}종 포함되었습니다.`;
+        desc.textContent = hiddenInTier2.length > 0
+          ? `${hiddenInTier2.join(', ')} 등은 법적 당류 표기에서 제외되어 '당류 0g·저당' 제품에도 숨어 있을 수 있지만 실제 혈당을 올릴 수 있어 주의가 필요합니다.`
+          : '법적 당류 표기에서 제외되는 당알코올·올리고당류입니다. 일반 설탕보다 혈당 반응은 완만하나 과량 섭취에 유의하세요.';
+      } else if (c3 > 0) {
+        banner.className = 'rounded-2xl border p-4 bg-emerald-50/70 border-emerald-200';
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shrink-0';
+        badge.textContent = '대체감미료 위주';
+        title.textContent = `고혈당 당류 없이 3그룹 대체감미료(${c3}종)만 검출되었습니다.`;
+        desc.textContent = '혈당 상승 영향이 거의 없는 감미료 위주로 배합된 제품입니다.';
+      } else {
+        banner.className = 'rounded-2xl border p-4 bg-slate-50 border-slate-200';
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white shrink-0';
+        badge.textContent = '미검출';
+        title.textContent = '분류 대상 당류·감미료가 검출되지 않았습니다.';
+        desc.textContent = '무가당 원료 위주이거나 별도 감미 원료가 표기되지 않은 배합입니다.';
+      }
+
+      if (hasInput && sugarRes.maskedFound.length > 0) {
+        maskedInfo.textContent = `예외 마스킹(당류 제외): ${sugarRes.maskedFound.join(', ')}`;
+        maskedInfo.classList.remove('hidden');
+      } else {
+        maskedInfo.classList.add('hidden');
+      }
+
+      const renderTierList = (tier, elId, chipClass) => {
+        const container = document.getElementById(elId);
+        const items = sugarRes.grouped[tier];
+        if (!hasInput) {
+          container.innerHTML = '<p class="text-xs text-slate-400">입력 대기 중</p>';
+          return;
+        }
+        if (items.length === 0) {
+          container.innerHTML = '<p class="text-xs text-slate-400">검출된 항목 없음</p>';
+          return;
+        }
+        container.innerHTML = items
+          .map(
+            it => `
+            <div class="flex items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                <span class="text-xs font-bold text-slate-800">${escapeHTML(it.name)}</span>
+                ${it.hiddenSugar ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">당류 미표기 주의</span>' : ''}
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${chipClass}">원재료 #${it.pos1Based}</span>
+            </div>`
+          )
+          .join('');
+      };
+
+      renderTierList(1, 'sugarList1', 'bg-rose-100 text-rose-800');
+      renderTierList(2, 'sugarList2', 'bg-orange-100 text-orange-800');
+      renderTierList(3, 'sugarList3', 'bg-emerald-100 text-emerald-800');
+    }
+
+    function renderProteinUI(proteinRes, hasInput) {
+      const countEl = document.getElementById('proteinDetectedCount');
+      const card = document.getElementById('proteinSummaryCard');
+      const gradeBadge = document.getElementById('proteinGradeBadge');
+      const rankBadge = document.getElementById('proteinWeightedRankBadge');
+      const modeBadge = document.getElementById('proteinWeightModeBadge');
+      const blendBadge = document.getElementById('proteinBlendBadge');
+      const titleEl = document.getElementById('proteinSummaryTitle');
+      const descEl = document.getElementById('proteinSummaryDesc');
+      const maskedEl = document.getElementById('proteinMaskedInfo');
+      const alertsEl = document.getElementById('proteinAlerts');
+      const listEl = document.getElementById('proteinItemList');
+      const spikingBox = document.getElementById('spikingGuidanceBox');
+
+      countEl.textContent = `검출 ${proteinRes.items.length}종`;
+
+      if (!hasInput || proteinRes.items.length === 0) {
+        card.className = 'rounded-2xl border p-4 sm:p-5 bg-slate-50 border-slate-200 transition-all overflow-visible';
+        gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-600 font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px]';
+        gradeBadge.textContent = hasInput ? '미검출' : '대기';
+        rankBadge.classList.add('hidden');
+        modeBadge.classList.add('hidden');
+        blendBadge.classList.add('hidden');
+        alertsEl.classList.add('hidden');
+        alertsEl.innerHTML = '';
+        spikingBox.classList.add('hidden');
+
+        if (!hasInput) {
+          titleEl.textContent = '원재료명을 입력하면 단백질 품질 분석이 표시됩니다.';
+          descEl.textContent = '근합성 효율 1~9순위와 배합비(% 또는 계층 순서 가중치)를 종합 판독합니다.';
+          listEl.innerHTML = '<p class="text-xs text-slate-400">원재료명을 입력하면 검출된 단백질 목록과 가중치 비중이 표시됩니다.</p>';
+        } else {
+          titleEl.textContent = '유효한 단백질 원재료가 검출되지 않았습니다.';
+          descEl.textContent = '일반 식품 원료이거나 유당·유지방 위주의 원료(카제인나트륨, 탈지·전지분유 등)만 포함되어 있습니다.';
+          listEl.innerHTML = '<p class="text-xs text-slate-400">검출된 단백질 원재료가 없습니다.</p>';
+        }
+
+        if (hasInput && proteinRes.maskedFound.length > 0) {
+          maskedEl.textContent = `예외 마스킹(단백질 제외): ${proteinRes.maskedFound.join(', ')}`;
+          maskedEl.classList.remove('hidden');
+        } else {
+          maskedEl.classList.add('hidden');
+        }
+        return;
+      }
+
+      rankBadge.textContent = `가중 평균: ${proteinRes.weightedRank.toFixed(2)}위`;
+      rankBadge.classList.remove('hidden');
+
+      const modeTextMap = {
+        percent: '명시 함량(%) 기준',
+        partial_percent: '일부 함량(%) + 단조 제한',
+        order: '원재료 순서 가중치 기준'
+      };
+      modeBadge.textContent = modeTextMap[proteinRes.weightMode] || '순서 기준';
+      modeBadge.classList.remove('hidden');
+
+      if (proteinRes.isBlendProduct) {
+        blendBadge.classList.remove('hidden');
+      } else {
+        blendBadge.classList.add('hidden');
+      }
+
+      const verdict = proteinRes.verdict;
+      gradeBadge.textContent = verdict;
+
+      if (verdict === '추천') {
+        if (proteinRes.isHighSugarLowProtein) {
+          card.className = 'rounded-2xl border p-4 sm:p-5 bg-amber-50/70 border-amber-300 transition-all overflow-visible';
+          gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+          titleEl.textContent = '단백질 원료 질은 우수하나, 고당류·소량 배합 제품입니다.';
+          descEl.textContent = '배합된 단백질 자체의 근합성 효율은 높지만(3.40위 이하), 앞순위가 당류로 채워진 간식류 특성에 유의하세요.';
+        } else {
+          card.className = 'rounded-2xl border p-4 sm:p-5 bg-emerald-50/70 border-emerald-200 transition-all overflow-visible';
+          gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+          titleEl.textContent = '근합성 효율이 우수한 완전 단백질 중심 배합입니다.';
+          descEl.textContent = '필수아미노산(EAA) 균형과 류신 밀도가 높은 상위권 단백질 원료가 주를 이룹니다(가중 평균 3.40위 이하).';
+        }
+      } else if (verdict === '무난') {
+        if (proteinRes.isHighSugarLowProtein) {
+          card.className = 'rounded-2xl border p-4 sm:p-5 bg-amber-50/70 border-amber-300 transition-all overflow-visible';
+          gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+          titleEl.textContent = '단백질 원료는 무난하나, 고당류·소량 배합 제품입니다.';
+          descEl.textContent = '단백질 품질은 실용적인 수준이나 앞순위 고혈당 당류 비중이 높아 보충제 대용으로는 적합하지 않습니다.';
+        } else {
+          card.className = 'rounded-2xl border p-4 sm:p-5 bg-amber-50/50 border-amber-200 transition-all overflow-visible';
+          gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+          titleEl.textContent = '일상적인 단백질 보충에 무난한 배합입니다.';
+          descEl.textContent = '대두단백이나 상호 보완 식물성·혼합 배합으로 필수아미노산 균형을 갖춘 수준입니다(가중 평균 3.40위 초과 ~ 5.50위 이하).';
+        }
+      } else {
+        card.className = 'rounded-2xl border p-4 sm:p-5 bg-rose-50/70 border-rose-200 transition-all overflow-visible';
+        gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-rose-600 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+        titleEl.textContent = proteinRes.isRank9Override
+          ? '주원료에 근합성 효율이 극히 낮은 9위 원료가 포함되어 재검토가 필요합니다.'
+          : '근합성 효율이 낮거나 제한 아미노산 한계가 있는 배합입니다.';
+        descEl.textContent = '단독 비완전 식물성 원료, 글루텐, 저순도 유청분말 또는 콜라겐·유리아미노산 비중이 높습니다(가중 평균 5.50위 초과).';
+      }
+
+      if (proteinRes.maskedFound.length > 0) {
+        maskedEl.textContent = `예외 마스킹(단백질 제외): ${proteinRes.maskedFound.join(', ')}`;
+        maskedEl.classList.remove('hidden');
+      } else {
+        maskedEl.classList.add('hidden');
+      }
+
+      const alerts = [];
+      if (proteinRes.isRank9Override) {
+        alerts.push({
+          tone: 'bg-rose-50 border-rose-200 text-rose-900',
+          title: '9위 주원료(동률 포함) 강제 하향 적용',
+          body: '가중 평균 점수와 무관하게 가장 큰 비중을 차지하는 주원료가 9위(콜라겐·젤라틴·유리아미노산)이므로 최종 등급이 고려로 판정되었습니다.'
+        });
+      }
+      if (proteinRes.isHighSugarLowProtein) {
+        alerts.push({
+          tone: 'bg-amber-50 border-amber-300 text-amber-950',
+          title: `고당류 주원료 + 저함량 단백질 교차 주의 (첫 단백질 #${proteinRes.firstProteinPos1Based})`,
+          body: `상위 3개 원재료에 1그룹 고혈당 당류가 포함되고, 첫 단백질 원료가 ${proteinRes.firstProteinPos1Based}번째에 배치되어 있습니다. 단백질 원료 질과 별개로 실제 단백질 함량 대비 당류 비중을 확인하세요.`
+        });
+      } else if (proteinRes.isLowProteinPos) {
+        alerts.push({
+          tone: 'bg-amber-50 border-amber-200 text-amber-900',
+          title: `배합 비중 낮음 주의 (첫 단백질 #${proteinRes.firstProteinPos1Based})`,
+          body: `첫 번째 단백질 원료가 전체 원재료 ${proteinRes.firstProteinPos1Based}번째 이후에 등장하므로 일반 원료 대비 실제 단백질 투입 비율이 낮을 수 있습니다.`
+        });
+      }
+      if (proteinRes.hasPeaGrainPromotion) {
+        alerts.push({
+          tone: 'bg-blue-50 border-blue-200 text-blue-900',
+          title: '완두 + 곡물(쌀·귀리) 아미노산 상호 보완 → 5위 동적 승격 적용',
+          body: '라이신이 풍부한 완두단백(6위)과 메티오닌이 풍부한 곡물단백(7위)이 상위권에 함께 배합되어 필수아미노산 한계가 보완되므로 유효 순위 5위로 상향 계산되었습니다.'
+        });
+      }
+
+      if (alerts.length > 0) {
+        alertsEl.innerHTML = alerts
+          .map(
+            a => `
+            <div class="rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${a.tone}">
+              <div class="font-bold">${escapeHTML(a.title)}</div>
+              <div class="mt-0.5 opacity-90">${escapeHTML(a.body)}</div>
+            </div>`
+          )
+          .join('');
+        alertsEl.classList.remove('hidden');
+      } else {
+        alertsEl.classList.add('hidden');
+        alertsEl.innerHTML = '';
+      }
+
+      const totalWeight = proteinRes.items.reduce((acc, it) => acc + it.weight, 0);
+      listEl.innerHTML = proteinRes.items
+        .map(it => {
+          const r = it.effectiveRank;
+          let rankBadgeCls = 'bg-rose-100 text-rose-800 border-rose-200';
+          if (r <= 3) rankBadgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+          else if (r <= 5) rankBadgeCls = 'bg-blue-100 text-blue-800 border-blue-200';
+          else if (r <= 8) rankBadgeCls = 'bg-amber-100 text-amber-800 border-amber-200';
+
+          const sharePct = totalWeight > 0 && it.weight > 0 ? ((it.weight / totalWeight) * 100).toFixed(1) : '0.0';
+          const tags = [];
+          if (it.mergedCount > 1) {
+            tags.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">동일 계열 통합 (${it.mergedCount}건)</span>`);
+          }
+          if (it.isPromoted) {
+            tags.push(`<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold">보완 조합 5위 승격</span>`);
+          }
+          if (it.isLateDamped) {
+            tags.push(`<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300 font-semibold">후반부 감쇠(×0.25)</span>`);
+          }
+          if (it.entry.uiTag) {
+            tags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">${escapeHTML(it.entry.uiTag)}</span>`);
+          }
+
+          return `
+            <div class="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${it.weight <= 0 ? 'opacity-60 bg-slate-50' : 'bg-white'}">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md text-xs font-extrabold border ${rankBadgeCls}">${r}위</span>
+                  <span class="text-sm font-bold text-slate-900">${escapeHTML(it.entry.canonical)}</span>
+                  <span class="text-[11px] text-slate-400">원재료 #${it.pos1Based}${it.isBlendMember ? ` · 괄호 #${it.innerPos1Based}` : ''}</span>
+                  ${tags.join('')}
+                </div>
+                <p class="text-xs text-slate-500 truncate" title="${escapeHTML(it.rawText)}">표기: ${escapeHTML(it.rawText)}</p>
+              </div>
+              <div class="shrink-0 text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+                <div class="text-xs font-extrabold text-slate-900">반영 비중 ${sharePct}%</div>
+                <div class="text-[11px] text-slate-500">${escapeHTML(it.weightLabel)}</div>
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      if (proteinRes.hasTopFreeAminoSpiking) {
+        spikingBox.classList.remove('hidden');
+      } else {
+        spikingBox.classList.add('hidden');
+      }
+    }
+
+    /**
+     * 원문 하이라이트 분석 렌더러 (공용 전처리·마스킹·비중첩 당류 매처·5위 승격·9B 강조 연동)
+     */
+    function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
+      const outputEl = document.getElementById('highlightOutput');
+      if (!rawText || !rawText.trim()) {
+        outputEl.innerHTML = '<span class="text-slate-400 text-xs">원재료명을 입력하면 원문 하이라이트 분석 결과가 표시됩니다.</span>';
+        return;
+      }
+
+      const active = prep.activeText;
+      const spans = [];
+
+      const addRegexMatches = (re, priority, cls, titleAttr) => {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(active)) !== null) {
+          if (!m[0]) break;
+          spans.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            priority,
+            cls,
+            titleAttr
+          });
+        }
+      };
+
+      // Priority 1: 예외 마스킹 원료
+      const allMasks = [...SUGAR_MASK_KEYWORDS, ...PROTEIN_MASK_KEYWORDS].sort((a, b) => b.length - a.length);
+      for (const kw of allMasks) {
+        addRegexMatches(
+          buildKeywordRegex(kw, 'gi'),
+          1,
+          'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+          '예외 마스킹 원료 (판독 제외)'
+        );
+      }
+
+      // Priority 2A: 당류 1~3그룹 (공용 비중첩 매처 사용)
+      const sugarSpans = findNonOverlappingSugarMatches(active);
+      for (const { start, end, entry } of sugarSpans) {
+        const meta = SUGAR_TIER_META[entry.tier];
+        spans.push({
+          start,
+          end,
+          priority: 2,
+          cls: meta.highlightCls,
+          titleAttr: `당류 ${entry.tier}그룹 · ${entry.name}${entry.hiddenSugar ? ' (법적 당류 미표기 주의)' : ''}`
+        });
+      }
+
+      // Priority 2B: 단백질 1~9순위
+      for (const { alias, entry } of SORTED_PROTEIN_CANDIDATES) {
+        if (entry.ambiguous && proteinRes.unwrappedWrappers && proteinRes.unwrappedWrappers.has(entry.canonical)) {
+          continue;
+        }
+
+        const isPromoted = proteinRes.hasPeaGrainPromotion && (entry.tag === 'pea' || entry.tag === 'grain');
+        const effRank = isPromoted ? 5 : entry.rank;
+
+        let cls = 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold mx-0.5';
+        if (effRank <= 3) {
+          cls = 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold mx-0.5';
+        } else if (effRank <= 5) {
+          cls = 'px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-300 font-semibold mx-0.5';
+        } else if (effRank <= 8) {
+          cls = 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold mx-0.5';
+        } else if (entry.subType === '9B') {
+          cls += ' underline decoration-dashed decoration-rose-600 underline-offset-2';
+        }
+
+        const label = isPromoted
+          ? `단백질 5위 승격 (원래 ${entry.rank}위) · ${entry.canonical}`
+          : `단백질 ${effRank}위 · ${entry.canonical}${entry.subType === '9B' ? ' (유리아미노산 스파이킹 주의)' : ''}`;
+        addRegexMatches(buildKeywordRegex(alias, 'gi'), 2, cls, label);
+      }
+
+      // 영문 9B 변형 추가 매칭
+      addRegexMatches(
+        new RegExp(FREE_AMINO_9B_EN_REGEX.source, 'gi'),
+        2,
+        'px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold underline decoration-dashed decoration-rose-600 underline-offset-2 mx-0.5',
+        '단백질 9위 · 유리아미노산(스파이킹 주의)'
+      );
+
+      spans.sort((a, b) => {
+        if (a.start !== b.start) return a.start - b.start;
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        return (b.end - b.start) - (a.end - a.start);
+      });
+
+      const chosen = [];
+      let lastEnd = 0;
+      for (const sp of spans) {
+        if (sp.start >= lastEnd) {
+          chosen.push(sp);
+          lastEnd = sp.end;
+        }
+      }
+
+      let html = '';
+      let cursor = 0;
+      for (const sp of chosen) {
+        if (sp.start > cursor) {
+          html += escapeHTML(active.slice(cursor, sp.start));
+        }
+        const matchedText = escapeHTML(active.slice(sp.start, sp.end));
+        html += `<span class="${sp.cls}" title="${escapeHTML(sp.titleAttr)}">${matchedText}</span>`;
+        cursor = sp.end;
+      }
+      if (cursor < active.length) {
+        html += escapeHTML(active.slice(cursor));
+      }
+
+      if (prep.truncatedText) {
+        html += `<span class="text-slate-400 line-through ml-1" title="파싱에서 자동 제외된 알레르기·주의 문구">${escapeHTML(prep.truncatedText)}</span>`;
+      }
+
+      outputEl.innerHTML = html;
+    }
+
+    /* =========================================================================
+       5. 하단 분류 기준표 렌더링 (당류 탭 SSOT 동적 생성)
+    ========================================================================= */
+    function setRefTab(tab) {
+      const btnP = document.getElementById('refTabProtein');
+      const btnS = document.getElementById('refTabSugar');
+      const body = document.getElementById('referenceBody');
+
+      if (tab === 'protein') {
+        btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition';
+        btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+
+        const rankRows = [
+          { rank: '1위', group: '유청단백 (Whey)', items: '분리유청(WPI), 가수분해유청(WPH), 농축유청(WPC), 유청단백', note: 'DIAAS 1.09 내외 · 류신 밀도 최고 · 흡수 속도 우수' },
+          { rank: '2위', group: '우유·카제인 (Milk/Casein)', items: '분리우유(MPI), 농축우유(MPC), 미셀라카제인, 카제인칼슘', note: '완전 단백질 · 지속적 아미노산 공급' },
+          { rank: '3위', group: '난백·동물성', items: '난백단백(알부민), 계란흰자단백, 소고기단백', note: '지방·유당 부담이 적은 고순도 완전 단백질' },
+          { rank: '4위', group: '대두단백 (Soy)', items: '분리대두(ISP), 농축대두(SPC), 대두단백너겟/크리스프', note: '식물성 대표 완전 단백질 · DIAAS 약 0.90' },
+          { rank: '5위', group: '완두 + 곡물 보완 조합', items: '분리완두단백 + 쌀/현미/귀리단백 (동적 승격)', note: '상위 3블록 이내 또는 각 명시 15% 이상 동시 배합 시 5위 승격' },
+          { rank: '6위', group: '단독 완두단백 (Pea)', items: '보완 곡물 없이 단독 배합된 분리완두·완두단백', note: '라이신은 풍부하나 메티오닌이 부족한 제한 아미노산 한계' },
+          { rank: '7위', group: '곡물·견과·글루텐·모호 표기', items: '쌀·귀리·햄프·호박씨단백, 밀글루텐, 복합단백(미해소 시)', note: '라이신 결핍 또는 원료 출처 불명확' },
+          { rank: '8위', group: '저순도 유청분말', items: '스위트유청분말, 탈염유청분말 (Whey Powder)', note: '단백질 순도가 낮고 유당 함량이 높음' },
+          { rank: '9위', group: '9A 구조단백 / 9B 유리아미노산', items: '9A: 피쉬콜라겐, 콜라겐, 젤라틴 / 9B: L-글루타민, 글리신, 타우린 등', note: '트립토판 결핍(근합성 극저) 및 질소 스파이킹 주의 대상' }
+        ];
+
+        const rowsHtml = rankRows
+          .map(
+            r => `
+            <tr class="border-b border-slate-200/80 last:border-b-0">
+              <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">${r.rank}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">${r.group}</td>
+              <td class="py-2.5 px-3 text-slate-700">${r.items}</td>
+              <td class="py-2.5 px-3 text-slate-500">${r.note}</td>
+            </tr>`
+          )
+          .join('');
+
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                <div class="font-extrabold text-emerald-900 text-sm">추천 · 가중 평균 3.40위 이하</div>
+                <p class="text-emerald-800 mt-1 leading-relaxed">1~3위 완전 단백질 위주 배합. 대두(4위) 주원료 제품은 유청 등이 최소 20% 이상 확실히 뒷받침될 때만 진입합니다.</p>
+              </div>
+              <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                <div class="font-extrabold text-amber-900 text-sm">무난 · 3.40위 초과 ~ 5.50위 이하</div>
+                <p class="text-amber-800 mt-1 leading-relaxed">대두단백(4위) 중심이거나 완두+곡물 보완 조합(5위)으로 일상적인 단백질 보충에 무리가 없는 구간입니다.</p>
+              </div>
+              <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                <div class="font-extrabold text-rose-900 text-sm">고려 · 5.50위 초과 (또는 9위 주원료)</div>
+                <p class="text-rose-800 mt-1 leading-relaxed">단독 비완전 식물성 단백(6~7위), 유청분말(8위), 콜라겐·유리아미노산(9위) 비중이 높은 배합입니다.</p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3 font-bold">순위</th>
+                    <th class="py-2.5 px-3 font-bold">원료군</th>
+                    <th class="py-2.5 px-3 font-bold">대표 원재료명</th>
+                    <th class="py-2.5 px-3 font-bold">영양·생리학적 평가 기준</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+
+            <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 space-y-1.5 leading-relaxed">
+              <div class="font-bold text-slate-900">핵심 판독 알고리즘 요약</div>
+              <p>1. <strong>안팎 동일 보수적 감쇠 (상위 3개)</strong>: 바깥 블록(<code>0.2^k</code>)과 블랜드 괄호 내부(<code>0.2^m</code>) 모두 상위 3개까지만 보수적 비중(약 80.6% : 16.1% : 3.2%)을 부여하며 4번째부터는 0으로 제외합니다.</p>
+              <p>2. <strong>원재료 쪼개기(Ingredient Splitting) 통합</strong>: 동일 계층 내 동일 대표명 또는 인접 동일 순위 원료는 최초 등장 슬롯 1개로 병합해 슬롯 왜곡을 방지합니다.</p>
+              <p>3. <strong>9위 주원료 오버라이드 &amp; 후반부 감쇠</strong>: 최대 비중 주원료(동률 포함)가 9위이면 점수와 무관하게 <strong>고려</strong>로 판정하며, 순서 모드에서 10번째 이후 미량 첨가된 9위는 <code>×0.25</code> 감쇠합니다.</p>
+              <p>4. <strong>고당류 교차 주의 &amp; 예외 마스킹</strong>: 상위 3개 내 1그룹 당류 + 첫 단백질 6번째 이후 배합은 앰버 톤으로 교차 경고하며, <code>카제인나트륨·탈지분유·전지분유</code>는 판독에서 제외합니다.</p>
+            </div>
+          </div>`;
+      } else {
+        btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition';
+        btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+
+        const formatSugarRefItemsHtml = tier =>
+          SUGAR_DB
+            .filter(entry => entry.tier === tier)
+            .map(entry => {
+              const koAliases = entry.aliases.filter(
+                a => !/^[A-Za-z0-9\-\s]+$/.test(a) && a !== entry.name
+              );
+              const label = koAliases.length > 0
+                ? `${entry.name}(${koAliases.join('·')})`
+                : entry.name;
+              return entry.hiddenSugar
+                ? `<span class="inline-flex items-center gap-1 font-semibold text-slate-900">${escapeHTML(label)}<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">당류 미표기</span></span>`
+                : escapeHTML(label);
+            })
+            .join(', ');
+
+        const sugarRowsHtml = [1, 2, 3]
+          .map(tier => {
+            const meta = SUGAR_TIER_META[tier];
+            return `
+              <tr class="border-b border-slate-200/80 last:border-b-0">
+                <td class="py-2.5 px-3 font-extrabold ${meta.refTextCls} whitespace-nowrap">${escapeHTML(meta.label)}</td>
+                <td class="py-2.5 px-3 text-slate-800 leading-relaxed">${formatSugarRefItemsHtml(tier)}</td>
+                <td class="py-2.5 px-3 text-slate-600">${escapeHTML(meta.desc)}</td>
+              </tr>`;
+          })
+          .join('');
+
+        const maskChipsHtml = SUGAR_MASK_KEYWORDS
+          .map(k => `<code>${escapeHTML(k)}</code>`)
+          .join(', ');
+
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-xl bg-slate-900 text-slate-100 border border-slate-700 p-4 text-xs leading-relaxed space-y-1">
+              <div class="font-bold text-amber-300">왜 영양성분표 '당류 0g · 저당' 제품도 원재료명을 확인해야 할까요?</div>
+              <p class="text-slate-300">
+                식약처 영양성분표의 <strong class="text-white">당류(g)</strong>는 단당류·이당류만 집계합니다.
+                따라서 다당류(<strong class="text-white">말토덱스트린</strong>), 당알코올(<strong class="text-white">말티톨·소르비톨·폴리글리시톨시럽</strong>), 올리고당(<strong class="text-white">이소말토올리고당</strong>)은 법적으로 당류 표기에서 제외되어 '당류 0g' 제품에도 숨어 있을 수 있으며, 실제로는 혈당을 올릴 수 있습니다.
+              </p>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3 font-bold">분류</th>
+                    <th class="py-2.5 px-3 font-bold">대표 원재료명 (인식 별칭 포함)</th>
+                    <th class="py-2.5 px-3 font-bold">혈당 및 섭취 판독 기준</th>
+                  </tr>
+                </thead>
+                <tbody>${sugarRowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed">
+              <strong class="text-slate-900">당류 예외 마스킹 안내:</strong> ${maskChipsHtml}은(는) 이름 유사성으로 인한 오탐을 막기 위해 당류 판독에서 자동 제외됩니다.
+            </div>
+          </div>`;
+      }
+    }
+
+    /* =========================================================================
+       6. 이벤트 바인딩 & 실행 컨트롤러
+    ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const text = document.getElementById('toastMessage');
+      text.textContent = msg;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function scrollToReference() {
+      const el = document.getElementById('referenceSection');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function runAnalysisFromInput(showFeedback) {
+      const raw = document.getElementById('ingredientInput').value;
+      const hasInput = raw.trim().length > 0;
+      const prep = preprocessRawText(raw);
+
+      const noticeBox = document.getElementById('truncatedNoticeBox');
+      if (hasInput && prep.truncatedText.trim().length > 0) {
+        noticeBox.textContent = `알레르기·제조시설 안내 문구 자동 제외됨: ${prep.truncatedText.trim()}`;
+        noticeBox.classList.remove('hidden');
+      } else {
+        noticeBox.classList.add('hidden');
+      }
+
+      const topBlocks = hasInput ? splitTopLevelBlocks(prep.activeText) : [];
+      const sugarRes = analyzeSugars(topBlocks);
+      const proteinRes = analyzeProteins(topBlocks, sugarRes);
+
+      renderSugarUI(sugarRes, hasInput);
+      renderProteinUI(proteinRes, hasInput);
+      renderHighlightUI(raw, prep, sugarRes, proteinRes);
+
+      if (showFeedback) {
+        showToast(hasInput ? '원재료명 정밀 판독이 완료되었습니다.' : '분석할 원재료명을 먼저 입력해주세요.');
+      }
+    }
+
+    function loadSample(num) {
+      const input = document.getElementById('ingredientInput');
+      input.value = SAMPLES[num] || '';
+      runAnalysisFromInput(false);
+      showToast(`샘플 ${num}번 원재료명을 불러왔습니다.`);
+    }
+
+    function clearInput() {
+      const input = document.getElementById('ingredientInput');
+      input.value = '';
+      runAnalysisFromInput(false);
+      showToast('입력창이 초기화되었습니다.');
+    }
+
+    function setupTooltips() {
+      const groups = Array.from(document.querySelectorAll('.tooltip-group'));
+      const closeAll = () => {
+        groups.forEach(g => {
+          g.classList.remove('is-open');
+          const btn = g.querySelector('.tooltip-trigger');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+      };
+
+      groups.forEach(group => {
+        const trigger = group.querySelector('.tooltip-trigger');
+        if (!trigger) return;
+        trigger.addEventListener('click', e => {
+          e.stopPropagation();
+          const willOpen = !group.classList.contains('is-open');
+          closeAll();
+          if (willOpen) {
+            group.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+
+      document.addEventListener('click', e => {
+        if (!e.target.closest('.tooltip-group')) {
+          closeAll();
+        }
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeAll();
+        }
+      });
+    }
+
+    window.onload = function () {
+      const input = document.getElementById('ingredientInput');
+      input.addEventListener('input', () => runAnalysisFromInput(false));
+      setupTooltips();
+      setRefTab('protein');
+      runAnalysisFromInput(false);
+    };
+  </script>
+</body>
+</html>
