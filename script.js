@@ -1346,7 +1346,24 @@ function formatProteinRefItems(rank) {
     .map(e => (e.ambiguous ? `${e.canonical}(미해소 시)` : e.canonical))
     .join(', ');
 }
+let activeRefTab = 'protein';
+let lastSugarRes = null;
+
+function getDefaultSelectedSugarByTier(sugarRes) {
+  const map = { 1: null, 2: null, 3: null };
+  if (!sugarRes || !sugarRes.grouped) return map;
+  [1, 2, 3].forEach(tier => {
+    const first = sugarRes.grouped[tier] && sugarRes.grouped[tier][0];
+    if (first) {
+      const idx = SUGAR_DB.findIndex(e => e.tier === tier && e.name === first.name);
+      if (idx !== -1) map[tier] = idx;
+    }
+  });
+  return map;
+}
+
 function setRefTab(tab) {
+  activeRefTab = tab;
   const btnP = document.getElementById('refTabProtein');
   const btnS = document.getElementById('refTabSugar');
   const body = document.getElementById('referenceBody');
@@ -1368,7 +1385,7 @@ function setRefTab(tab) {
     const decayRatioText = formatDecayRatioText(DECAY_RATE, TOP_BLOCK_LIMIT);
     const proteinMaskText = PROTEIN_MASK_KEYWORDS.join('·');
 
-    const rowsHtml = Object.keys(PROTEIN_RANK_META)
+    const proteinRows = Object.keys(PROTEIN_RANK_META)
       .map(Number)
       .sort((a, b) => a - b)
       .map(rank => {
@@ -1376,14 +1393,44 @@ function setRefTab(tab) {
         const note = meta.isDynamicPromotion
           ? `상위 ${PEA_GRAIN_PROMOTION.MAX_BLOCK_INDEX + 1}블록 이내 또는 각 명시 ${PEA_GRAIN_PROMOTION.MIN_EXPLICIT_PCT}% 이상 동시 배합 시 ${PEA_GRAIN_PROMOTION.TARGET_RANK}위 승격`
           : meta.note;
-        return `
+        return {
+          rank,
+          group: meta.group,
+          items: formatProteinRefItems(rank),
+          note
+        };
+      });
+
+    const rowsHtml = proteinRows
+      .map(
+        r => `
         <tr class="border-b border-slate-200/80 last:border-b-0">
-          <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">${rank}위</td>
-          <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">${escapeHTML(meta.group)}</td>
-          <td class="py-2.5 px-3 text-slate-700">${escapeHTML(formatProteinRefItems(rank))}</td>
-          <td class="py-2.5 px-3 text-slate-500">${escapeHTML(note)}</td>
-        </tr>`;
-      })
+          <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">${r.rank}위</td>
+          <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">${escapeHTML(r.group)}</td>
+          <td class="py-2.5 px-3 text-slate-700">${escapeHTML(r.items)}</td>
+          <td class="py-2.5 px-3 text-slate-500">${escapeHTML(r.note)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const proteinCardsHtml = proteinRows
+      .map(
+        r => `
+        <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
+          <div class="flex items-center gap-2 flex-wrap pb-2 border-b border-slate-100">
+            <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-extrabold">${r.rank}위</span>
+            <span class="font-bold text-slate-900 text-sm">${escapeHTML(r.group)}</span>
+          </div>
+          <div class="space-y-1">
+            <div class="text-[11px] font-bold text-slate-400">대표 원재료명</div>
+            <p class="text-slate-700 leading-relaxed break-keep">${escapeHTML(r.items)}</p>
+          </div>
+          <div class="space-y-1 pt-1">
+            <div class="text-[11px] font-bold text-slate-400">영양·생리학적 평가 기준</div>
+            <p class="text-slate-500 leading-relaxed break-keep">${escapeHTML(r.note)}</p>
+          </div>
+        </div>`
+      )
       .join('');
 
     body.innerHTML = `
@@ -1403,7 +1450,8 @@ function setRefTab(tab) {
           </div>
         </div>
 
-        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
               <tr>
@@ -1415,6 +1463,11 @@ function setRefTab(tab) {
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
+        </div>
+
+        <!-- Mobile Stacked Cards -->
+        <div class="space-y-3 md:hidden">
+          ${proteinCardsHtml}
         </div>
 
         <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 space-y-1.5 leading-relaxed">
@@ -1429,32 +1482,6 @@ function setRefTab(tab) {
     btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition';
     btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
 
-    const formatSugarRefItemsHtml = tier =>
-      SUGAR_DB
-        .filter(entry => entry.tier === tier)
-        .map(entry => {
-          const koAliases = entry.aliases.filter(
-            a => !/^[A-Za-z0-9\-\s]+$/.test(a) && a !== entry.name
-          );
-          const label = koAliases.length > 0
-            ? `${entry.name}(${koAliases.join('·')})`
-            : entry.name;
-          return escapeHTML(label);
-        })
-        .join(', ');
-
-    const sugarRowsHtml = [1, 2, 3]
-      .map(tier => {
-        const meta = SUGAR_TIER_META[tier];
-        return `
-          <tr class="border-b border-slate-200/80 last:border-b-0">
-            <td class="py-2.5 px-3 font-extrabold ${meta.refTextCls} whitespace-nowrap">${escapeHTML(meta.label)}</td>
-            <td class="py-2.5 px-3 text-slate-800 leading-relaxed">${formatSugarRefItemsHtml(tier)}</td>
-            <td class="py-2.5 px-3 text-slate-600">${escapeHTML(meta.desc)}</td>
-          </tr>`;
-      })
-      .join('');
-
     const maskChipsHtml = SUGAR_MASK_KEYWORDS
       .map(k => `<code>${escapeHTML(k)}</code>`)
       .join(', ');
@@ -1468,23 +1495,210 @@ function setRefTab(tab) {
             따라서 다당류(<strong class="text-white">말토덱스트린</strong>), 당알코올(<strong class="text-white">말티톨·소르비톨·폴리글리시톨시럽</strong>), 올리고당(<strong class="text-white">이소말토올리고당</strong>)은 법적으로 당류 표기에서 제외되어 '당류 0g' 제품에도 숨어 있을 수 있으며, 실제로는 혈당을 올릴 수 있습니다.
           </p>
         </div>
-        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
-              <tr>
-                <th class="py-2.5 px-3 font-bold">분류</th>
-                <th class="py-2.5 px-3 font-bold">대표 원재료명 (인식 별칭 포함)</th>
-                <th class="py-2.5 px-3 font-bold">혈당 및 섭취 판독 기준</th>
-              </tr>
-            </thead>
-            <tbody>${sugarRowsHtml}</tbody>
-          </table>
+
+        <!-- 기준표 실시간 검색바 -->
+        <div class="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div class="relative flex-1">
+            <input
+              type="text"
+              id="sugarRefSearchInput"
+              placeholder="공식명 또는 라벨 이명 검색 (예: 폴리글리시톨액, IMO, 환원물엿)"
+              class="w-full rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 pl-3 pr-8 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 transition"
+            />
+            <button
+              type="button"
+              id="sugarRefSearchClear"
+              class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold px-1.5 py-0.5 rounded"
+              aria-label="검색어 지우기"
+            >✕</button>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0">
+            <span class="text-slate-400">칩을 누르면 이명·주의사항이 펼쳐집니다</span>
+            <span id="sugarRefMatchCount" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">총 ${SUGAR_DB.length}종</span>
+          </div>
         </div>
+
+        <!-- 그룹별 공식명 칩 + 클릭 상세 영역 -->
+        <div id="sugarRefGroupsContainer" class="space-y-3"></div>
+
         <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed">
           <strong class="text-slate-900">당류 예외 마스킹 안내:</strong> ${maskChipsHtml}은(는) 이름 유사성으로 인한 오탐을 막기 위해 당류 판독에서 자동 제외됩니다.
         </div>
       </div>`;
+
+    setupSugarRefExplorer();
   }
+}
+
+function setupSugarRefExplorer() {
+  const container = document.getElementById('sugarRefGroupsContainer');
+  const searchInput = document.getElementById('sugarRefSearchInput');
+  const clearBtn = document.getElementById('sugarRefSearchClear');
+  const countEl = document.getElementById('sugarRefMatchCount');
+  if (!container) return;
+
+  const tierChipStyles = {
+    1: {
+      base: 'bg-rose-50/80 text-rose-900 border-rose-200 hover:bg-rose-100',
+      active: 'bg-rose-600 text-white border-rose-600 shadow-xs'
+    },
+    2: {
+      base: 'bg-orange-50/80 text-orange-900 border-orange-200 hover:bg-orange-100',
+      active: 'bg-orange-600 text-white border-orange-600 shadow-xs'
+    },
+    3: {
+      base: 'bg-emerald-50/80 text-emerald-900 border-emerald-200 hover:bg-emerald-100',
+      active: 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+    }
+  };
+
+  const selectedByTier = getDefaultSelectedSugarByTier(lastSugarRes);
+
+  const renderGroups = (rawQuery = '') => {
+    const query = rawQuery.trim().toLowerCase();
+    const indexed = SUGAR_DB.map((entry, idx) => ({ entry, idx }));
+    const filtered = query
+      ? indexed.filter(({ entry }) => {
+          const inName = entry.name.toLowerCase().includes(query);
+          const inAliases = entry.aliases.some(a => a.toLowerCase().includes(query));
+          const inNote = (entry.parsingNote || '').toLowerCase().includes(query);
+          return inName || inAliases || inNote;
+        })
+      : indexed;
+
+    if (countEl) {
+      countEl.textContent = query ? `검색 ${filtered.length}종` : `총 ${SUGAR_DB.length}종`;
+    }
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', !query);
+    }
+
+    const html = [1, 2, 3]
+      .map(tier => {
+        const meta = SUGAR_TIER_META[tier];
+        const tierItems = filtered.filter(item => item.entry.tier === tier);
+        const styles = tierChipStyles[tier];
+
+        if (query && tierItems.length === 1) {
+          selectedByTier[tier] = tierItems[0].idx;
+        } else if (
+          selectedByTier[tier] !== null &&
+          !tierItems.some(item => item.idx === selectedByTier[tier])
+        ) {
+          selectedByTier[tier] = null;
+        }
+
+        const activeIdx = selectedByTier[tier];
+
+        const chipsHtml = tierItems.length > 0
+          ? tierItems
+              .map(({ entry, idx }) => {
+                const isSelected = idx === activeIdx;
+                const matchedAlias = query && !entry.name.toLowerCase().includes(query)
+                  ? entry.aliases.find(a => a.toLowerCase().includes(query))
+                  : null;
+                const aliasHint = matchedAlias
+                  ? `<span class="opacity-75 font-normal">(${escapeHTML(matchedAlias)})</span>`
+                  : '';
+                return `
+                  <button
+                    type="button"
+                    data-sugar-idx="${idx}"
+                    data-sugar-tier="${tier}"
+                    aria-expanded="${isSelected ? 'true' : 'false'}"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${isSelected ? styles.active : styles.base}"
+                  >${escapeHTML(entry.name)}${aliasHint}</button>`;
+              })
+              .join('')
+          : '<p class="text-xs text-slate-400">일치하는 원재료가 없습니다.</p>';
+
+        const selectedInTier = tierItems.find(item => item.idx === activeIdx);
+        let detailHtml = '';
+        if (selectedInTier) {
+          const { entry } = selectedInTier;
+          const isDetectedFirst = Boolean(
+            lastSugarRes &&
+            lastSugarRes.grouped[tier] &&
+            lastSugarRes.grouped[tier][0] &&
+            lastSugarRes.grouped[tier][0].name === entry.name
+          );
+          const detectedBadge = isDetectedFirst
+            ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">현재 판독 검출</span>'
+            : '';
+          const aliasBadges = entry.aliases
+            .map(a => `<span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[11px]">${escapeHTML(a)}</span>`)
+            .join('');
+          const noteHtml = entry.parsingNote
+            ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed"><span class="font-bold text-slate-800">파싱·판독 참고:</span> ${escapeHTML(entry.parsingNote)}</div>`
+            : '';
+          detailHtml = `
+            <div class="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-extrabold text-slate-900">${escapeHTML(entry.name)}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">식약처 공식명</span>
+                  ${detectedBadge}
+                </div>
+                <button
+                  type="button"
+                  data-sugar-close-tier="${tier}"
+                  class="text-xs font-bold text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded"
+                  aria-label="상세 닫기"
+                >닫기 ✕</button>
+              </div>
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-bold text-slate-500">실제 라벨 표기 및 이명 (${entry.aliases.length}개)</div>
+                <div class="flex flex-wrap gap-1.5">${aliasBadges}</div>
+              </div>
+              ${noteHtml}
+            </div>`;
+        }
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100">
+              <span class="font-extrabold text-sm ${meta.refTextCls}">${escapeHTML(meta.label)}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${tierItems.length}종</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed break-keep">${escapeHTML(meta.desc)}</p>
+            <div class="flex flex-wrap gap-1.5 pt-0.5">${chipsHtml}</div>
+            ${detailHtml}
+          </div>`;
+      })
+      .join('');
+
+    container.innerHTML = html;
+  };
+
+  container.addEventListener('click', e => {
+    const closeBtn = e.target.closest('[data-sugar-close-tier]');
+    if (closeBtn) {
+      const tier = Number(closeBtn.dataset.sugarCloseTier);
+      selectedByTier[tier] = null;
+      renderGroups(searchInput ? searchInput.value : '');
+      return;
+    }
+    const chip = e.target.closest('[data-sugar-idx]');
+    if (chip) {
+      const idx = Number(chip.dataset.sugarIdx);
+      const tier = Number(chip.dataset.sugarTier);
+      selectedByTier[tier] = selectedByTier[tier] === idx ? null : idx;
+      renderGroups(searchInput ? searchInput.value : '');
+    }
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', () => renderGroups(searchInput.value));
+  }
+  if (clearBtn && searchInput) {
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      renderGroups('');
+      searchInput.focus();
+    });
+  }
+
+  renderGroups('');
 }
 
 /* =========================================================================
@@ -1525,10 +1739,18 @@ function runAnalysisFromInput(showFeedback) {
   const topBlocks = hasInput ? splitTopLevelBlocks(prep.activeText) : [];
   const sugarRes = analyzeSugars(topBlocks);
   const proteinRes = analyzeProteins(topBlocks, sugarRes);
+  lastSugarRes = hasInput ? sugarRes : null;
 
   renderSugarUI(sugarRes, hasInput);
   renderProteinUI(proteinRes, hasInput);
   renderHighlightUI(raw, prep, sugarRes, proteinRes);
+
+  if (activeRefTab === 'sugar') {
+    const refSearch = document.getElementById('sugarRefSearchInput');
+    if (!refSearch || !refSearch.value.trim()) {
+      setRefTab('sugar');
+    }
+  }
 
   if (showFeedback) {
     showToast(hasInput ? '원재료명 정밀 판독이 완료되었습니다.' : '분석할 원재료명을 먼저 입력해주세요.');
