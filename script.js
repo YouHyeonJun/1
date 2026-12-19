@@ -1811,9 +1811,23 @@ function renderSampleButtons() {
 function loadSample(num) {
   const sample = SAMPLE_PRESETS.find(s => s.id === Number(num));
   const input = document.getElementById('ingredientInput');
-  input.value = sample ? sample.text : '';
+  if (input) input.value = sample ? sample.text : '';
+  if (sample && sample.calc) {
+    const { priceWon, totalWeight, unit, servingWeight, servingProtein } = sample.calc;
+    const priceEl = document.getElementById('calcPriceWon');
+    const totalEl = document.getElementById('calcTotalWeight');
+    const unitEl = document.getElementById('calcWeightUnit');
+    const servEl = document.getElementById('calcServingWeight');
+    const protEl = document.getElementById('calcServingProtein');
+    if (priceEl) priceEl.value = priceWon;
+    if (totalEl) totalEl.value = totalWeight;
+    if (unitEl) unitEl.value = unit || 'g';
+    if (servEl) servEl.value = servingWeight;
+    if (protEl) protEl.value = servingProtein;
+    updateNutritionCalculator(false);
+  }
   runAnalysisFromInput(false);
-  showToast(`샘플 ${num}번 원재료명을 불러왔습니다.`);
+  showToast(`샘플 ${num}번 원재료명과 단백질 계산기 예시를 불러왔습니다.`);
 }
 
 function clearInput() {
@@ -2275,31 +2289,43 @@ function runCompareAnalysis() {
     </div>`;
 }
 
-function updateNutritionCalculator() {
-  const priceWon = parseFloat(document.getElementById('calcPriceWon')?.value);
-  const totalWeight = parseFloat(document.getElementById('calcTotalWeight')?.value);
-  const unit = document.getElementById('calcWeightUnit')?.value === 'ml' ? 'ml' : 'g';
-  const servingWeight = parseFloat(document.getElementById('calcServingWeight')?.value);
-  const servingProtein = parseFloat(document.getElementById('calcServingProtein')?.value);
+function parseCalcNumber(id) {
+  const raw = (document.getElementById(id)?.value || '').replace(/,/g, '').trim();
+  if (!raw) return NaN;
+  const val = Number(raw);
+  return Number.isFinite(val) ? val : NaN;
+}
 
+function syncCalcUnitUI() {
+  const unit = document.getElementById('calcWeightUnit')?.value === 'ml' ? 'ml' : 'g';
   const unitLabel = document.getElementById('calcServingUnitLabel');
   const servingInput = document.getElementById('calcServingWeight');
   const totalInput = document.getElementById('calcTotalWeight');
-  const warnBox = document.getElementById('calcWarningBox');
-  const perGVal = document.getElementById('calcPricePerGVal');
-  const perGHint = document.getElementById('calcPricePerGHint');
-  const perServVal = document.getElementById('calcPricePerServingVal');
-  const perServHint = document.getElementById('calcPricePerServingHint');
   const densityLabel = document.getElementById('calcDensityLabel');
-  const densityVal = document.getElementById('calcDensityVal');
-  const densityHint = document.getElementById('calcDensityHint');
-
   if (unitLabel) unitLabel.textContent = unit;
   if (servingInput) servingInput.placeholder = unit === 'ml' ? '예: 250' : '예: 30';
   if (totalInput) totalInput.placeholder = unit === 'ml' ? '예: 6000' : '예: 1000';
   if (densityLabel) {
     densityLabel.textContent = unit === 'ml' ? '100ml당 단백질 (g)' : '단백질 함량비 (%)';
   }
+}
+
+function updateNutritionCalculator(showFeedback = false) {
+  syncCalcUnitUI();
+  const priceWon = parseCalcNumber('calcPriceWon');
+  const totalWeight = parseCalcNumber('calcTotalWeight');
+  const unit = document.getElementById('calcWeightUnit')?.value === 'ml' ? 'ml' : 'g';
+  const servingWeight = parseCalcNumber('calcServingWeight');
+  const servingProtein = parseCalcNumber('calcServingProtein');
+
+  const warnBox = document.getElementById('calcWarningBox');
+  const perGVal = document.getElementById('calcPricePerGVal');
+  const perGHint = document.getElementById('calcPricePerGHint');
+  const perServVal = document.getElementById('calcPricePerServingVal');
+  const perServHint = document.getElementById('calcPricePerServingHint');
+  const densityVal = document.getElementById('calcDensityVal');
+  const densityHint = document.getElementById('calcDensityHint');
+
   if (!perGVal || !perServVal || !densityVal) return;
 
   const warnings = [];
@@ -2352,7 +2378,7 @@ function updateNutritionCalculator() {
     perGHint.textContent = `단백질 20g 섭취 비용 약 ${cost20g.toLocaleString('ko-KR')}원`;
   } else {
     perGVal.textContent = '-';
-    perGHint.textContent = '가격·중량·단백질을 입력하세요.';
+    perGHint.textContent = '가격·중량·단백질 입력 후 계산하기를 누르세요.';
   }
 
   // 3. 단백질 밀도 (g: 함량비 %, ml: 100ml당 단백질 g)
@@ -2382,6 +2408,14 @@ function updateNutritionCalculator() {
   } else {
     densityVal.textContent = '-';
     densityHint.textContent = '1회 제공 중량과 단백질을 입력하세요.';
+  }
+
+  if (showFeedback) {
+    if (!hasTotal && !hasServing && !hasProtein && !hasPrice) {
+      showToast('계산할 수치를 먼저 입력해주세요.');
+    } else {
+      showToast('단백질 계산이 완료되었습니다.');
+    }
   }
 }
 
@@ -2463,10 +2497,10 @@ function setupStep2EventListeners() {
   const loadExampleBtn = document.getElementById('compareLoadExampleBtn');
   if (loadExampleBtn) {
     loadExampleBtn.addEventListener('click', () => {
-      document.getElementById('compareNameA').value = '샘플 A (대두+유청 블랜드)';
+      document.getElementById('compareNameA').value = '샘플 A (블랜드 내부 % 정규화)';
       document.getElementById('compareInputA').value = SAMPLE_PRESETS[0].text;
-      document.getElementById('compareNameB').value = '샘플 B (고당류 간식류)';
-      document.getElementById('compareInputB').value = SAMPLE_PRESETS[3].text;
+      document.getElementById('compareNameB').value = '샘플 B (고당류·저함량 간식류)';
+      document.getElementById('compareInputB').value = SAMPLE_PRESETS[1].text;
       runCompareAnalysis();
       showToast('비교 예시 2종을 불러왔습니다.');
     });
@@ -2486,13 +2520,17 @@ function setupStep2EventListeners() {
     });
   }
 
-  ['calcPriceWon', 'calcTotalWeight', 'calcServingWeight', 'calcServingProtein'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', updateNutritionCalculator);
-  });
+  const calcForm = document.getElementById('proteinCalcForm');
+  if (calcForm) {
+    calcForm.addEventListener('submit', e => {
+      e.preventDefault();
+      updateNutritionCalculator(true);
+    });
+  }
+
   const calcUnitSel = document.getElementById('calcWeightUnit');
   if (calcUnitSel) {
-    calcUnitSel.addEventListener('change', updateNutritionCalculator);
+    calcUnitSel.addEventListener('change', syncCalcUnitUI);
   }
 
   const calcResetBtn = document.getElementById('calcResetBtn');
@@ -2503,7 +2541,7 @@ function setupStep2EventListeners() {
         if (el) el.value = '';
       });
       if (calcUnitSel) calcUnitSel.value = 'g';
-      updateNutritionCalculator();
+      updateNutritionCalculator(false);
     });
   }
 }

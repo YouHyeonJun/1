@@ -52,33 +52,24 @@ const NON_PROTEIN_META_CONFIG = {
 const SAMPLE_PRESETS = [
   {
     id: 1,
-    label: '샘플 1 (대두+유청 블랜드)',
-    btnClass: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200',
-    text: '단백질혼합분말(분리대두단백분말(ISP/외국산), 가수분해유청단백분말(WPH(미국), 레시틴)), 알룰로스, 코코아분말, 난소화성말토덱스트린, 스테비올배당체'
+    label: '샘플 1 (블랜드 내부 % 정규화)',
+    btnClass: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200',
+    text: '초코블랜드 50%[코코아분말, 분리유청단백 30%, 분리대두단백 30%], 에리스리톨, 아몬드분말',
+    calc: { priceWon: '39000', totalWeight: '1000', unit: 'g', servingWeight: '30', servingProtein: '20' }
   },
   {
     id: 2,
-    label: '샘플 2 (블랜드 내부 % 정규화)',
-    btnClass: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200',
-    text: '초코블랜드 50%[코코아분말, 분리유청단백 30%, 분리대두단백 30%], 에리스리톨, 아몬드분말'
+    label: '샘플 2 (고당류·저함량 간식류)',
+    btnClass: 'bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200',
+    text: '설탕, 물엿, 팜유, 코코아분말, 버터, 분리유청단백',
+    calc: { priceWon: '18000', totalWeight: '600', unit: 'g', servingWeight: '50', servingProtein: '10' }
   },
   {
     id: 3,
-    label: '샘플 3 (원재료 쪼개기 + 식물성 보완)',
-    btnClass: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200',
-    text: '분리완두단백(프랑스산), 분리완두단백(캐나다산), 쌀단백분말, 말티톨, 수크랄로스'
-  },
-  {
-    id: 4,
-    label: '샘플 4 (고당류·저함량 간식류)',
-    btnClass: 'bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200',
-    text: '설탕, 물엿, 팜유, 코코아분말, 버터, 분리유청단백'
-  },
-  {
-    id: 5,
-    label: '샘플 5 (유리아미노산 스파이킹 의심)',
+    label: '샘플 3 (유리아미노산 스파이킹 의심)',
     btnClass: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200',
-    text: '분리유청단백(WPI90, 우유 함유), L-Glutamine, 타우린, 카제인나트륨, 탈지분유, 코코아분말, 아세설팜칼륨 / 우유, 대두 함유 ※ 이 제품은 알류, 밀, 땅콩을 사용한 제품과 같은 제조시설에서 제조'
+    text: '분리유청단백(WPI90, 우유 함유), L-Glutamine, 타우린, 카제인나트륨, 탈지분유, 코코아분말, 아세설팜칼륨 / 우유, 대두 함유 ※ 이 제품은 알류, 밀, 땅콩을 사용한 제품과 같은 제조시설에서 제조',
+    calc: { priceWon: '42000', totalWeight: '2000', unit: 'g', servingWeight: '30', servingProtein: '25' }
   }
 ];
 
