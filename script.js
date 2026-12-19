@@ -1356,7 +1356,9 @@ function formatProteinRefItems(rank) {
 }
 let activeRefTab = 'sugar';
 let lastSugarRes = null;
+let lastProteinRes = null;
 let refreshSugarRefExplorer = null;
+let activeAppMode = 'single';
 
 function getDefaultSelectedSugarByTier(sugarRes) {
   const map = { 1: null, 2: null, 3: null };
@@ -1775,6 +1777,7 @@ function runAnalysisFromInput(showFeedback) {
   const sugarRes = analyzeSugars(topBlocks);
   const proteinRes = analyzeProteins(topBlocks, sugarRes);
   lastSugarRes = hasInput ? sugarRes : null;
+  lastProteinRes = hasInput ? proteinRes : null;
 
   renderSugarUI(sugarRes, hasInput);
   renderProteinUI(proteinRes, hasInput);
@@ -1785,7 +1788,12 @@ function runAnalysisFromInput(showFeedback) {
   }
 
   if (showFeedback) {
-    showToast(hasInput ? '원재료명 정밀 판독이 완료되었습니다.' : '분석할 원재료명을 먼저 입력해주세요.');
+    if (hasInput) {
+      saveHistoryEntry(raw, sugarRes, proteinRes);
+      showToast('원재료명 정밀 판독 및 최근 기록 저장이 완료되었습니다.');
+    } else {
+      showToast('분석할 원재료명을 먼저 입력해주세요.');
+    }
   }
 }
 
@@ -1810,7 +1818,9 @@ function loadSample(num) {
 
 function clearInput() {
   const input = document.getElementById('ingredientInput');
-  input.value = '';
+  const memo = document.getElementById('productMemoInput');
+  if (input) input.value = '';
+  if (memo) memo.value = '';
   runAnalysisFromInput(false);
   showToast('입력창이 초기화되었습니다.');
 }
@@ -1916,13 +1926,542 @@ function syncConfigTooltips() {
   });
 }
 
+
+/* =========================================================================
+   7. 클라이언트 확장 기능 (결과 복사 · URL 공유 · localStorage 기록 · A vs B 비교 · 단가 계산기)
+========================================================================= */
+const HISTORY_STORAGE_KEY = 'ingredient_analyzer_history_v1';
+const HISTORY_MAX_ITEMS = 8;
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function buildAnalysisSummaryText(raw, sugarRes, proteinRes, memo = '') {
+  const header = memo.trim()
+    ? `[원재료 정밀 판독] ${memo.trim()}`
+    : '[원재료 정밀 판독 결과]';
+
+  const protLine = proteinRes && proteinRes.items.length > 0
+    ? `• 단백질: ${proteinRes.verdict} (가중 평균 ${proteinRes.weightedRank.toFixed(2)}위) — ${proteinRes.items.slice(0, 3).map(i => `${i.entry.canonical}(${i.effectiveRank}위)`).join(', ')}`
+    : '• 단백질: 검출된 유효 단백질 원료 없음';
+
+  const s1 = sugarRes ? sugarRes.grouped[1].map(i => i.name) : [];
+  const s2 = sugarRes ? sugarRes.grouped[2].map(i => i.name) : [];
+  const s3 = sugarRes ? sugarRes.grouped[3].map(i => i.name) : [];
+  const sugarParts = [];
+  if (s1.length > 0) sugarParts.push(`1그룹(숨은 혈당) ${s1.join(', ')}`);
+  if (s2.length > 0) sugarParts.push(`2그룹(당류 표시) ${s2.join(', ')}`);
+  if (s3.length > 0) sugarParts.push(`3그룹(대체감미료) ${s3.join(', ')}`);
+  const sugarLine = sugarParts.length > 0
+    ? `• 당류·감미료: ${sugarParts.join(' / ')}`
+    : '• 당류·감미료: 검출 없음';
+
+  const flags = [];
+  if (proteinRes && proteinRes.isRank9Override) flags.push('9위 주원료 강제 하향');
+  if (proteinRes && proteinRes.isHighSugarLowProtein) flags.push('고당류·저함량 교차 주의');
+  if (proteinRes && proteinRes.hasTopFreeAminoSpiking) flags.push('9B 유리아미노산 스파이킹 주의');
+  if (proteinRes && proteinRes.hasPeaGrainPromotion) flags.push('완두+곡물 5위 승격');
+  const flagLine = flags.length > 0 ? `• 참고 플래그: ${flags.join(', ')}` : '';
+
+  return [header, protLine, sugarLine, flagLine].filter(Boolean).join('\n');
+}
+
+function handleCopySummary() {
+  const raw = (document.getElementById('ingredientInput')?.value || '').trim();
+  if (!raw || !lastSugarRes || !lastProteinRes) {
+    showToast('복사할 판독 결과가 없습니다. 원재료명을 먼저 입력해주세요.');
+    return;
+  }
+  const memo = document.getElementById('productMemoInput')?.value || '';
+  const summary = buildAnalysisSummaryText(raw, lastSugarRes, lastProteinRes, memo);
+  copyTextToClipboard(summary)
+    .then(() => showToast('판독 결과 요약이 클립보드에 복사되었습니다.'))
+    .catch(() => showToast('클립보드 복사에 실패했습니다.'));
+}
+
+function buildShareUrl(raw, memo = '') {
+  const baseUrl = `${location.origin}${location.pathname}`;
+  const params = new URLSearchParams();
+  params.set('q', raw);
+  if (memo.trim()) params.set('name', memo.trim());
+  return `${baseUrl}?${params.toString()}`;
+}
+
+function handleCopyShareLink() {
+  const raw = (document.getElementById('ingredientInput')?.value || '').trim();
+  if (!raw) {
+    showToast('공유할 원재료명을 먼저 입력해주세요.');
+    return;
+  }
+  const memo = document.getElementById('productMemoInput')?.value || '';
+  const url = buildShareUrl(raw, memo);
+  if (url.length > 2000) {
+    showToast('원재료명이 매우 길어 일부 앱에서 링크가 잘릴 수 있습니다. (복사 진행)');
+  }
+  copyTextToClipboard(url)
+    .then(() => {
+      if (url.length <= 2000) showToast('공유 링크가 클립보드에 복사되었습니다.');
+    })
+    .catch(() => showToast('링크 복사에 실패했습니다.'));
+}
+
+function loadFromUrlQuery() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const q = params.get('q');
+    const name = params.get('name');
+    if (q && q.trim()) {
+      const input = document.getElementById('ingredientInput');
+      const memo = document.getElementById('productMemoInput');
+      if (input) input.value = q;
+      if (memo && name) memo.value = name.slice(0, 40);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function readHistoryList() {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeHistoryList(list) {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list.slice(0, HISTORY_MAX_ITEMS)));
+  } catch (_) {}
+}
+
+function saveHistoryEntry(rawText, sugarRes, proteinRes) {
+  const cleaned = String(rawText || '').trim();
+  if (!cleaned) return;
+  const memo = (document.getElementById('productMemoInput')?.value || '').trim();
+  const list = readHistoryList().filter(item => item.text !== cleaned);
+  const entry = {
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    memo,
+    text: cleaned,
+    verdict: proteinRes && proteinRes.items.length > 0 ? proteinRes.verdict : '미검출',
+    weightedRank: proteinRes && proteinRes.items.length > 0 ? Number(proteinRes.weightedRank.toFixed(2)) : null,
+    sugar1: sugarRes ? sugarRes.grouped[1].length : 0,
+    savedAt: Date.now()
+  };
+  list.unshift(entry);
+  writeHistoryList(list);
+  renderHistoryUI();
+}
+
+function renderHistoryUI() {
+  const section = document.getElementById('historySection');
+  const container = document.getElementById('historyList');
+  const countEl = document.getElementById('historyCount');
+  if (!section || !container) return;
+
+  const list = readHistoryList();
+  if (list.length === 0) {
+    section.classList.add('hidden');
+    container.innerHTML = '';
+    return;
+  }
+
+  section.classList.remove('hidden');
+  if (countEl) countEl.textContent = `(${list.length}/${HISTORY_MAX_ITEMS})`;
+
+  const verdictClsMap = {
+    '추천': 'bg-emerald-100 text-emerald-800',
+    '무난': 'bg-amber-100 text-amber-800',
+    '고려': 'bg-rose-100 text-rose-800',
+    '미검출': 'bg-slate-200 text-slate-600'
+  };
+
+  container.innerHTML = list
+    .map(item => {
+      const label = item.memo || (item.text.length > 20 ? `${item.text.slice(0, 20)}…` : item.text);
+      const badgeCls = verdictClsMap[item.verdict] || verdictClsMap['미검출'];
+      const rankHint = item.weightedRank !== null ? ` ${item.weightedRank}위` : '';
+      return `
+        <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 pl-2 pr-1.5 py-1 text-xs transition max-w-full">
+          <button type="button" data-history-load-id="${escapeHTML(item.id)}" class="inline-flex items-center gap-1.5 min-w-0 text-left">
+            <span class="px-1.5 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${badgeCls}">${escapeHTML(item.verdict)}${escapeHTML(rankHint)}</span>
+            <span class="font-medium text-slate-700 truncate max-w-[180px]">${escapeHTML(label)}</span>
+          </button>
+          <button type="button" data-history-delete-id="${escapeHTML(item.id)}" class="text-slate-400 hover:text-rose-600 px-1 font-bold" aria-label="기록 삭제">✕</button>
+        </div>`;
+    })
+    .join('');
+}
+
+function setAppMode(mode) {
+  activeAppMode = mode === 'compare' ? 'compare' : 'single';
+  const btnSingle = document.getElementById('modeTabSingle');
+  const btnCompare = document.getElementById('modeTabCompare');
+  const singleInput = document.getElementById('singleInputSection');
+  const singleResults = document.getElementById('singleResultsSection');
+  const highlight = document.getElementById('highlightSection');
+  const compare = document.getElementById('compareSection');
+
+  const isCompare = activeAppMode === 'compare';
+  if (btnSingle) {
+    btnSingle.setAttribute('aria-selected', isCompare ? 'false' : 'true');
+    btnSingle.className = isCompare
+      ? 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition'
+      : 'px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
+  }
+  if (btnCompare) {
+    btnCompare.setAttribute('aria-selected', isCompare ? 'true' : 'false');
+    btnCompare.className = isCompare
+      ? 'px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition'
+      : 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+  }
+
+  [singleInput, singleResults, highlight].forEach(el => {
+    if (el) el.classList.toggle('hidden', isCompare);
+  });
+  if (compare) {
+    compare.classList.toggle('hidden', !isCompare);
+    if (isCompare) runCompareAnalysis();
+  }
+}
+
+function analyzeSingleSnapshot(rawText) {
+  const raw = String(rawText || '');
+  const hasInput = raw.trim().length > 0;
+  if (!hasInput) return { hasInput: false, sugarRes: null, proteinRes: null };
+  const prep = preprocessRawText(raw);
+  const topBlocks = splitTopLevelBlocks(prep.activeText);
+  const sugarRes = analyzeSugars(topBlocks);
+  const proteinRes = analyzeProteins(topBlocks, sugarRes);
+  return { hasInput: true, sugarRes, proteinRes };
+}
+
+function formatCompareFlags(proteinRes) {
+  if (!proteinRes || proteinRes.items.length === 0) return '<span class="text-slate-400">없음</span>';
+  const tags = [];
+  if (proteinRes.isRank9Override) tags.push('<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">9위 주원료 하향</span>');
+  if (proteinRes.isHighSugarLowProtein) tags.push('<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">고당류·저함량 주의</span>');
+  else if (proteinRes.isLowProteinPos) tags.push('<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">배합 비중 낮음</span>');
+  if (proteinRes.hasTopFreeAminoSpiking) tags.push('<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">9B 스파이킹 주의</span>');
+  if (proteinRes.isBlendProduct) tags.push('<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">블랜드형</span>');
+  if (proteinRes.hasPeaGrainPromotion) tags.push('<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">완두+곡물 5위 승격</span>');
+  return tags.length > 0 ? `<div class="flex flex-wrap gap-1">${tags.join('')}</div>` : '<span class="text-emerald-700 font-semibold">특이 경고 없음</span>';
+}
+
+function formatCompareGrade(snap) {
+  if (!snap.hasInput) return '<span class="text-slate-400">미입력</span>';
+  const p = snap.proteinRes;
+  if (!p || p.items.length === 0) return '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold">미검출</span>';
+  const cls = p.verdict === '추천'
+    ? (p.isHighSugarLowProtein ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white')
+    : (p.verdict === '무난' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white');
+  return `<span class="px-2 py-0.5 rounded-md font-extrabold ${cls}">${escapeHTML(p.verdict)}</span> <span class="font-bold text-slate-800 ml-1">${p.weightedRank.toFixed(2)}위</span>`;
+}
+
+function formatCompareProteins(snap) {
+  if (!snap.hasInput) return '<span class="text-slate-400">-</span>';
+  const p = snap.proteinRes;
+  if (!p || p.items.length === 0) return '<span class="text-slate-400">검출 없음</span>';
+  const totalW = p.items.reduce((acc, it) => acc + it.weight, 0);
+  return p.items
+    .slice(0, 3)
+    .map(it => {
+      const pct = totalW > 0 && it.weight > 0 ? `${((it.weight / totalW) * 100).toFixed(0)}%` : '제외';
+      return `<span class="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold">${escapeHTML(it.entry.canonical)} (${it.effectiveRank}위 · ${pct})</span>`;
+    })
+    .join('');
+}
+
+function formatCompareSugarTier(snap, tier, badgeCls) {
+  if (!snap.hasInput) return '<span class="text-slate-400">-</span>';
+  const items = snap.sugarRes.grouped[tier];
+  if (items.length === 0) return '<span class="text-slate-400">없음 (0건)</span>';
+  return `<span class="px-1.5 py-0.5 rounded font-bold mr-1.5 ${badgeCls}">${items.length}건</span><span class="text-slate-700">${escapeHTML(items.map(i => i.name).join(', '))}</span>`;
+}
+
+function runCompareAnalysis() {
+  const box = document.getElementById('compareResultBox');
+  if (!box) return;
+  const nameA = (document.getElementById('compareNameA')?.value || '').trim() || '제품 A';
+  const nameB = (document.getElementById('compareNameB')?.value || '').trim() || '제품 B';
+  const snapA = analyzeSingleSnapshot(document.getElementById('compareInputA')?.value || '');
+  const snapB = analyzeSingleSnapshot(document.getElementById('compareInputB')?.value || '');
+
+  if (!snapA.hasInput && !snapB.hasInput) {
+    box.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">제품 A와 제품 B의 원재료명을 입력하면 나란히 비교 결과가 표시됩니다.</p>';
+    return;
+  }
+
+  let verdictNote = '두 제품을 모두 입력하면 단백질 효율과 숨은 당류 차이를 한눈에 요약합니다.';
+  if (snapA.hasInput && snapB.hasInput) {
+    const pA = snapA.proteinRes.items.length > 0 ? snapA.proteinRes.weightedRank : 99;
+    const pB = snapB.proteinRes.items.length > 0 ? snapB.proteinRes.weightedRank : 99;
+    const s1A = snapA.sugarRes.grouped[1].length;
+    const s1B = snapB.sugarRes.grouped[1].length;
+    const protWinner = Math.abs(pA - pB) < 0.05
+      ? '단백질 근합성 효율은 두 제품이 비슷합니다.'
+      : (pA < pB ? `단백질 근합성 효율은 ${nameA}(${pA.toFixed(2)}위)이 우세합니다.` : `단백질 근합성 효율은 ${nameB}(${pB.toFixed(2)}위)이 우세합니다.`);
+    const sugarWinner = s1A === s1B
+      ? `숨은 혈당 당류(1그룹)는 두 제품 모두 ${s1A}건입니다.`
+      : (s1A < s1B ? `숨은 혈당 당류(1그룹)는 ${nameA}(${s1A}건 vs ${s1B}건)이 더 적습니다.` : `숨은 혈당 당류(1그룹)는 ${nameB}(${s1B}건 vs ${s1A}건)이 더 적습니다.`);
+    verdictNote = `${protWinner} ${sugarWinner}`;
+  }
+
+  box.innerHTML = `
+    <div class="space-y-4">
+      <div class="rounded-xl bg-slate-900 text-slate-100 px-4 py-3 text-xs sm:text-sm leading-relaxed">
+        <span class="font-bold text-amber-300 mr-1.5">비교 요약:</span>${escapeHTML(verdictNote)}
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <th class="py-2.5 px-3 font-bold w-32">비교 항목</th>
+              <th class="py-2.5 px-3 font-bold">${escapeHTML(nameA)}</th>
+              <th class="py-2.5 px-3 font-bold">${escapeHTML(nameB)}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white">
+            <tr>
+              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">단백질 등급 · 점수</td>
+              <td class="py-2.5 px-3">${formatCompareGrade(snapA)}</td>
+              <td class="py-2.5 px-3">${formatCompareGrade(snapB)}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">주요 단백질 원료</td>
+              <td class="py-2.5 px-3">${formatCompareProteins(snapA)}</td>
+              <td class="py-2.5 px-3">${formatCompareProteins(snapB)}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-3 font-bold text-rose-800 bg-rose-50/40">1그룹 · 숨은 혈당</td>
+              <td class="py-2.5 px-3">${formatCompareSugarTier(snapA, 1, 'bg-rose-100 text-rose-800')}</td>
+              <td class="py-2.5 px-3">${formatCompareSugarTier(snapB, 1, 'bg-rose-100 text-rose-800')}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-3 font-bold text-orange-800 bg-orange-50/40">2그룹 · 당류 표시</td>
+              <td class="py-2.5 px-3">${formatCompareSugarTier(snapA, 2, 'bg-orange-100 text-orange-800')}</td>
+              <td class="py-2.5 px-3">${formatCompareSugarTier(snapB, 2, 'bg-orange-100 text-orange-800')}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-3 font-bold text-emerald-800 bg-emerald-50/40">3그룹 · 대체감미료</td>
+              <td class="py-2.5 px-3">${formatCompareSugarTier(snapA, 3, 'bg-emerald-100 text-emerald-800')}</td>
+              <td class="py-2.5 px-3">${formatCompareSugarTier(snapB, 3, 'bg-emerald-100 text-emerald-800')}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">주의 · 참고 플래그</td>
+              <td class="py-2.5 px-3">${snapA.hasInput ? formatCompareFlags(snapA.proteinRes) : '<span class="text-slate-400">-</span>'}</td>
+              <td class="py-2.5 px-3">${snapB.hasInput ? formatCompareFlags(snapB.proteinRes) : '<span class="text-slate-400">-</span>'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function updateNutritionCalculator() {
+  const weightG = parseFloat(document.getElementById('calcWeightG')?.value);
+  const proteinG = parseFloat(document.getElementById('calcProteinG')?.value);
+  const sugarG = parseFloat(document.getElementById('calcSugarG')?.value);
+  const priceWon = parseFloat(document.getElementById('calcPriceWon')?.value);
+
+  const pVal = document.getElementById('calcProteinPctVal');
+  const pHint = document.getElementById('calcProteinPctHint');
+  const sVal = document.getElementById('calcSugarPctVal');
+  const sHint = document.getElementById('calcSugarPctHint');
+  const prVal = document.getElementById('calcPricePerGVal');
+  const prHint = document.getElementById('calcPricePerGHint');
+  if (!pVal || !sVal || !prVal) return;
+
+  if (Number.isFinite(weightG) && weightG > 0 && Number.isFinite(proteinG) && proteinG >= 0) {
+    const pct = (proteinG / weightG) * 100;
+    pVal.textContent = `${pct.toFixed(1)}%`;
+    if (pct > 100) {
+      pHint.textContent = '단백질(g)이 기준 중량(g)보다 큽니다. 입력 단위를 확인하세요.';
+    } else if (pct >= 70) {
+      pHint.textContent = '고순도 보충제(파우더) 수준의 단백질 비중입니다.';
+    } else if (pct >= 50) {
+      pHint.textContent = '중순도 혼합형·쉐이크 수준의 단백질 비중입니다.';
+    } else {
+      pHint.textContent = '간식·바·음료류 수준의 저함량 구간입니다.';
+    }
+  } else {
+    pVal.textContent = '-';
+    pHint.textContent = '기준 중량과 단백질을 입력하세요.';
+  }
+
+  if (Number.isFinite(sugarG) && sugarG >= 0 && Number.isFinite(weightG) && weightG > 0) {
+    const sPct = (sugarG / weightG) * 100;
+    sVal.textContent = `${sPct.toFixed(1)}%`;
+    if (Number.isFinite(proteinG) && proteinG > 0) {
+      const ratio = (sugarG / proteinG) * 100;
+      sHint.textContent = `단백질 10g당 당류 ${(ratio / 10).toFixed(1)}g 수준`;
+    } else {
+      sHint.textContent = '전체 중량 대비 법적 표시 당류 비중입니다.';
+    }
+  } else {
+    sVal.textContent = '-';
+    sHint.textContent = '당류(g) 입력 시 자동 산출됩니다.';
+  }
+
+  if (Number.isFinite(priceWon) && priceWon > 0 && Number.isFinite(proteinG) && proteinG > 0) {
+    const perG = priceWon / proteinG;
+    const per20g = Math.round(perG * 20);
+    prVal.textContent = `${Math.round(perG).toLocaleString('ko-KR')}원 / g`;
+    prHint.textContent = `단백질 20g 섭취 기준 약 ${per20g.toLocaleString('ko-KR')}원`;
+  } else {
+    prVal.textContent = '-';
+    prHint.textContent = '가격(원)과 총 단백질(g) 기준입니다.';
+  }
+}
+
+function setupStep2EventListeners() {
+  const copySummaryBtn = document.getElementById('copySummaryBtn');
+  if (copySummaryBtn) copySummaryBtn.addEventListener('click', handleCopySummary);
+
+  const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
+  if (copyShareLinkBtn) copyShareLinkBtn.addEventListener('click', handleCopyShareLink);
+
+  const historyList = document.getElementById('historyList');
+  if (historyList) {
+    historyList.addEventListener('click', e => {
+      const delBtn = e.target.closest('[data-history-delete-id]');
+      if (delBtn) {
+        const id = delBtn.dataset.historyDeleteId;
+        writeHistoryList(readHistoryList().filter(item => item.id !== id));
+        renderHistoryUI();
+        return;
+      }
+      const loadBtn = e.target.closest('[data-history-load-id]');
+      if (loadBtn) {
+        const id = loadBtn.dataset.historyLoadId;
+        const found = readHistoryList().find(item => item.id === id);
+        if (found) {
+          const input = document.getElementById('ingredientInput');
+          const memo = document.getElementById('productMemoInput');
+          if (input) input.value = found.text;
+          if (memo) memo.value = found.memo || '';
+          runAnalysisFromInput(false);
+          showToast('저장된 판독 기록을 불러왔습니다.');
+        }
+      }
+    });
+  }
+
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener('click', () => {
+      writeHistoryList([]);
+      renderHistoryUI();
+      showToast('최근 판독 기록을 모두 삭제했습니다.');
+    });
+  }
+
+  document.querySelectorAll('[data-app-mode]').forEach(btn => {
+    btn.addEventListener('click', () => setAppMode(btn.dataset.appMode));
+  });
+
+  let compareTimer = null;
+  const scheduleCompare = () => {
+    if (compareTimer) clearTimeout(compareTimer);
+    compareTimer = setTimeout(() => {
+      compareTimer = null;
+      runCompareAnalysis();
+    }, ANALYSIS_CONFIG.INPUT_DEBOUNCE_MS || 180);
+  };
+  ['compareNameA', 'compareNameB', 'compareInputA', 'compareInputB'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', scheduleCompare);
+  });
+
+  const loadSingleBtn = document.getElementById('compareLoadSingleBtn');
+  if (loadSingleBtn) {
+    loadSingleBtn.addEventListener('click', () => {
+      const raw = document.getElementById('ingredientInput')?.value || '';
+      const memo = document.getElementById('productMemoInput')?.value || '';
+      if (!raw.trim()) {
+        showToast('단일 판독 입력창에 원재료명이 없습니다.');
+        return;
+      }
+      document.getElementById('compareInputA').value = raw;
+      if (memo.trim()) document.getElementById('compareNameA').value = memo.trim();
+      runCompareAnalysis();
+      showToast('단일 판독 원재료명을 제품 A로 가져왔습니다.');
+    });
+  }
+
+  const loadExampleBtn = document.getElementById('compareLoadExampleBtn');
+  if (loadExampleBtn) {
+    loadExampleBtn.addEventListener('click', () => {
+      document.getElementById('compareNameA').value = '샘플 A (대두+유청 블랜드)';
+      document.getElementById('compareInputA').value = SAMPLE_PRESETS[0].text;
+      document.getElementById('compareNameB').value = '샘플 B (고당류 간식류)';
+      document.getElementById('compareInputB').value = SAMPLE_PRESETS[3].text;
+      runCompareAnalysis();
+      showToast('비교 예시 2종을 불러왔습니다.');
+    });
+  }
+
+  const swapBtn = document.getElementById('compareSwapBtn');
+  if (swapBtn) {
+    swapBtn.addEventListener('click', () => {
+      const nA = document.getElementById('compareNameA');
+      const nB = document.getElementById('compareNameB');
+      const iA = document.getElementById('compareInputA');
+      const iB = document.getElementById('compareInputB');
+      [nA.value, nB.value] = [nB.value, nA.value];
+      [iA.value, iB.value] = [iB.value, iA.value];
+      runCompareAnalysis();
+      showToast('제품 A와 제품 B를 교체했습니다.');
+    });
+  }
+
+  ['calcWeightG', 'calcProteinG', 'calcSugarG', 'calcPriceWon'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', updateNutritionCalculator);
+  });
+
+  const calcResetBtn = document.getElementById('calcResetBtn');
+  if (calcResetBtn) {
+    calcResetBtn.addEventListener('click', () => {
+      ['calcWeightG', 'calcProteinG', 'calcSugarG', 'calcPriceWon'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      updateNutritionCalculator();
+    });
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   syncConfigTooltips();
   renderSampleButtons();
   setupEventListeners();
+  setupStep2EventListeners();
   setupTooltips();
+  renderHistoryUI();
   setRefTab('sugar');
+  const loadedFromUrl = loadFromUrlQuery();
   runAnalysisFromInput(false);
+  if (loadedFromUrl) {
+    showToast('공유 링크의 원재료명을 불러와 자동 판독했습니다.');
+  }
 });
 
 if (

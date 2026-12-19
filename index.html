@@ -53,9 +53,15 @@
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">숨은 당류·감미료 분류 및 근합성 효율 기반 단백질 품질 정밀 분석</p>
         </div>
       </div>
-      <button type="button" id="scrollToRefBtn" class="self-start sm:self-center text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition">
-        전체 분류 기준표 보기
-      </button>
+      <div class="flex items-center gap-2 flex-wrap self-start sm:self-center">
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl" role="tablist" aria-label="분석 모드 전환">
+          <button type="button" id="modeTabSingle" data-app-mode="single" role="tab" aria-selected="true" class="px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">단일 판독</button>
+          <button type="button" id="modeTabCompare" data-app-mode="compare" role="tab" aria-selected="false" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">A vs B 비교</button>
+        </div>
+        <button type="button" id="scrollToRefBtn" class="text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition">
+          전체 분류 기준표 보기
+        </button>
+      </div>
     </div>
   </header>
 
@@ -63,9 +69,19 @@
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
     <!-- Input & 5 Brand-Neutral Sample Presets -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
-      <div class="flex items-center justify-between flex-wrap gap-2">
-        <label for="ingredientInput" class="text-sm sm:text-base font-bold text-slate-900">원재료명 입력</label>
+    <section id="singleInputSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <label for="ingredientInput" class="text-sm sm:text-base font-bold text-slate-900">원재료명 입력</label>
+          <input
+            type="text"
+            id="productMemoInput"
+            maxlength="40"
+            placeholder="제품명 메모 (선택 · 기록 및 복사 표시)"
+            aria-label="제품명 메모"
+            class="w-56 sm:w-64 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 px-2.5 py-1 text-xs text-slate-800 placeholder:text-slate-400 transition"
+          />
+        </div>
         <span class="text-xs text-slate-400">입력 시 실시간 자동 판독 · 알레르기/제조시설 문구 자동 절단</span>
       </div>
 
@@ -76,20 +92,73 @@
         class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3.5 text-sm text-slate-800 placeholder:text-slate-400 transition resize-y leading-relaxed"
       ></textarea>
 
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div id="samplePresetContainer" class="flex flex-wrap items-center gap-2"></div>
-        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-          <button type="button" id="clearInputBtn" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 px-3.5 py-2 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition">초기화</button>
-          <button type="button" id="runAnalysisBtn" class="text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-xl transition">분석하기</button>
+        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <button type="button" id="copySummaryBtn" class="text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition">결과 복사</button>
+          <button type="button" id="copyShareLinkBtn" class="text-xs sm:text-sm font-semibold text-indigo-700 hover:text-indigo-900 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 transition">링크 공유</button>
+          <button type="button" id="clearInputBtn" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 px-3 py-2 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition">초기화</button>
+          <button type="button" id="runAnalysisBtn" class="text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-xl transition">분석·기록</button>
         </div>
+      </div>
+
+      <!-- Recent History (localStorage) -->
+      <div id="historySection" class="hidden pt-3 border-t border-slate-100 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600">최근 판독 기록 <span id="historyCount" class="font-normal text-slate-400"></span></span>
+          <button type="button" id="clearHistoryBtn" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition">전체 삭제</button>
+        </div>
+        <div id="historyList" class="flex flex-wrap gap-2"></div>
       </div>
 
       <!-- Truncated Allergy Notice Indicator -->
       <div id="truncatedNoticeBox" class="hidden text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5"></div>
     </section>
 
+    <!-- A vs B Comparison Section (Hidden by default) -->
+    <section id="compareSection" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-6 rounded-full bg-indigo-600 inline-block"></span>
+              <span>2개 제품 나란히 비교 (A vs B)</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">두 제품의 원재료명을 입력하면 당류 그룹·단백질 근합성 효율·주의 플래그를 실시간 대조합니다.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="compareLoadSingleBtn" class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition">현재 단일 입력 → 제품 A</button>
+            <button type="button" id="compareLoadExampleBtn" class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 transition">비교 예시 불러오기</button>
+            <button type="button" id="compareSwapBtn" class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition">A ↔ B 교체</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-slate-900 text-white">제품 A</span>
+              <input type="text" id="compareNameA" value="제품 A" maxlength="30" aria-label="제품 A 이름" class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none" />
+            </div>
+            <textarea id="compareInputA" rows="4" placeholder="제품 A의 원재료명을 붙여넣으세요." class="w-full rounded-xl border border-slate-300 bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 resize-y leading-relaxed"></textarea>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-indigo-600 text-white">제품 B</span>
+              <input type="text" id="compareNameB" value="제품 B" maxlength="30" aria-label="제품 B 이름" class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none" />
+            </div>
+            <textarea id="compareInputB" rows="4" placeholder="제품 B의 원재료명을 붙여넣으세요." class="w-full rounded-xl border border-slate-300 bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 resize-y leading-relaxed"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div id="compareResultBox" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <p class="text-xs text-slate-400 text-center py-4">제품 A와 제품 B의 원재료명을 입력하면 나란히 비교 결과가 표시됩니다.</p>
+      </div>
+    </section>
+
     <!-- Two-Column Results Panel: Left = 당류·감미료, Right = 단백질 품질 -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <section id="singleResultsSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
       <!-- LEFT (5 cols): 당류·감미료 판독 결과 -->
       <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
@@ -309,6 +378,64 @@
         <span class="text-slate-400 text-xs">원재료명을 입력하면 원문 하이라이트 분석 결과가 표시됩니다.</span>
       </div>
     </section>
+
+    <!-- Nutrition Cross-Check Mini Calculator -->
+    <details id="nutritionCalcSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden group">
+      <summary class="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 cursor-pointer list-none select-none hover:bg-slate-50/70 transition">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="w-2.5 h-6 rounded-full bg-amber-500 inline-block"></span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">영양성분표 교차 검증 계산기</h2>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">단백질 % · 당류 % · 1g당 단가</span>
+        </div>
+        <span class="text-xs font-semibold text-slate-500 group-open:hidden">펼쳐서 계산 ▾</span>
+        <span class="text-xs font-semibold text-slate-500 hidden group-open:inline">접기 ▴</span>
+      </summary>
+      <div class="px-4 sm:px-6 pb-5 pt-2 border-t border-slate-100 space-y-4">
+        <p class="text-xs text-slate-500 leading-relaxed">
+          9B 유리아미노산 스파이킹 의심 제품이나 고당류 간식류는 영양성분표 수치(1회 제공량 또는 총 내용량 기준)와 가격을 넣어 교차 검증하세요.
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <label class="block space-y-1">
+            <span class="text-xs font-bold text-slate-700">기준 중량 (g)</span>
+            <input type="number" id="calcWeightG" min="0" step="0.1" placeholder="예: 30 또는 1000" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-bold text-slate-700">단백질 (g)</span>
+            <input type="number" id="calcProteinG" min="0" step="0.1" placeholder="예: 22 또는 750" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-bold text-slate-700">당류 (g) <span class="font-normal text-slate-400">선택</span></span>
+            <input type="number" id="calcSugarG" min="0" step="0.1" placeholder="예: 2" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-bold text-slate-700">가격 (원) <span class="font-normal text-slate-400">선택</span></span>
+            <input type="number" id="calcPriceWon" min="0" step="10" placeholder="예: 35000" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+          </label>
+        </div>
+
+        <div id="nutritionCalcResults" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-semibold text-slate-500">단백질 함량비</div>
+            <div id="calcProteinPctVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
+            <div id="calcProteinPctHint" class="text-[11px] text-slate-500 mt-0.5">기준 중량과 단백질을 입력하세요.</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-semibold text-slate-500">당류 비중 · 단백질 대비</div>
+            <div id="calcSugarPctVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
+            <div id="calcSugarPctHint" class="text-[11px] text-slate-500 mt-0.5">당류(g) 입력 시 자동 산출됩니다.</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-semibold text-slate-500">단백질 1g당 단가</div>
+            <div id="calcPricePerGVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
+            <div id="calcPricePerGHint" class="text-[11px] text-slate-500 mt-0.5">가격(원)과 총 단백질(g) 기준입니다.</div>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="button" id="calcResetBtn" class="text-xs font-semibold text-slate-500 hover:text-rose-700 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 transition">계산기 초기화</button>
+        </div>
+      </div>
+    </details>
 
     <!-- Bottom Reference Tables -->
     <section id="referenceSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
