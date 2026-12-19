@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ingredient-analyzer-v2';
+const CACHE_NAME = 'ingredient-analyzer-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

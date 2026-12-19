@@ -379,55 +379,67 @@
       </div>
     </section>
 
-    <!-- Nutrition Cross-Check Mini Calculator -->
-    <details id="nutritionCalcSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden group">
+    <!-- Protein Calculator -->
+    <details id="nutritionCalcSection" open class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden group">
       <summary class="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 cursor-pointer list-none select-none hover:bg-slate-50/70 transition">
         <div class="flex items-center gap-2.5 flex-wrap">
           <span class="w-2.5 h-6 rounded-full bg-amber-500 inline-block"></span>
-          <h2 class="text-sm sm:text-base font-bold text-slate-900">영양성분표 교차 검증 계산기</h2>
-          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">단백질 % · 당류 % · 1g당 단가</span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">단백질 계산기</h2>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">1g당 단가 · 1회당 가격 · 단백질 밀도</span>
         </div>
         <span class="text-xs font-semibold text-slate-500 group-open:hidden">펼쳐서 계산 ▾</span>
         <span class="text-xs font-semibold text-slate-500 hidden group-open:inline">접기 ▴</span>
       </summary>
       <div class="px-4 sm:px-6 pb-5 pt-2 border-t border-slate-100 space-y-4">
         <p class="text-xs text-slate-500 leading-relaxed">
-          9B 유리아미노산 스파이킹 의심 제품이나 고당류 간식류는 영양성분표 수치(1회 제공량 또는 총 내용량 기준)와 가격을 넣어 교차 검증하세요.
+          제품 가격, 제품 총 중량(g/ml), 1회 제공 중량, 1회 제공 단백질을 입력하면 단백질 1g당 단가와 실제 단백질 밀도를 자동 계산합니다.
         </p>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <label class="block space-y-1">
-            <span class="text-xs font-bold text-slate-700">기준 중량 (g)</span>
-            <input type="number" id="calcWeightG" min="0" step="0.1" placeholder="예: 30 또는 1000" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+            <span class="text-xs font-bold text-slate-700">1. 제품 가격 (원)</span>
+            <input type="number" id="calcPriceWon" min="0" step="10" placeholder="예: 45000" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
           </label>
+
+          <div class="space-y-1">
+            <label for="calcTotalWeight" class="block text-xs font-bold text-slate-700">2. 제품 중량 (g / ml)</label>
+            <div class="flex gap-1.5">
+              <input type="number" id="calcTotalWeight" min="0" step="0.1" placeholder="예: 1000" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+              <select id="calcWeightUnit" aria-label="제품 중량 단위" class="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-slate-900">
+                <option value="g" selected>g</option>
+                <option value="ml">ml</option>
+              </select>
+            </div>
+          </div>
+
           <label class="block space-y-1">
-            <span class="text-xs font-bold text-slate-700">단백질 (g)</span>
-            <input type="number" id="calcProteinG" min="0" step="0.1" placeholder="예: 22 또는 750" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+            <span class="text-xs font-bold text-slate-700">3. 1회 제공 중량 (<span id="calcServingUnitLabel">g</span>)</span>
+            <input type="number" id="calcServingWeight" min="0" step="0.1" placeholder="예: 30" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
           </label>
+
           <label class="block space-y-1">
-            <span class="text-xs font-bold text-slate-700">당류 (g) <span class="font-normal text-slate-400">선택</span></span>
-            <input type="number" id="calcSugarG" min="0" step="0.1" placeholder="예: 2" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
-          </label>
-          <label class="block space-y-1">
-            <span class="text-xs font-bold text-slate-700">가격 (원) <span class="font-normal text-slate-400">선택</span></span>
-            <input type="number" id="calcPriceWon" min="0" step="10" placeholder="예: 35000" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
+            <span class="text-xs font-bold text-slate-700">4. 1회 제공 단백질 (g)</span>
+            <input type="number" id="calcServingProtein" min="0" step="0.1" placeholder="예: 22" class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 px-3 py-2 text-sm text-slate-900" />
           </label>
         </div>
 
+        <div id="calcWarningBox" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"></div>
+
         <div id="nutritionCalcResults" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div class="text-xs font-semibold text-slate-500">단백질 함량비</div>
-            <div id="calcProteinPctVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
-            <div id="calcProteinPctHint" class="text-[11px] text-slate-500 mt-0.5">기준 중량과 단백질을 입력하세요.</div>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div class="text-xs font-semibold text-slate-500">당류 비중 · 단백질 대비</div>
-            <div id="calcSugarPctVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
-            <div id="calcSugarPctHint" class="text-[11px] text-slate-500 mt-0.5">당류(g) 입력 시 자동 산출됩니다.</div>
-          </div>
           <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
             <div class="text-xs font-semibold text-slate-500">단백질 1g당 단가</div>
             <div id="calcPricePerGVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
-            <div id="calcPricePerGHint" class="text-[11px] text-slate-500 mt-0.5">가격(원)과 총 단백질(g) 기준입니다.</div>
+            <div id="calcPricePerGHint" class="text-[11px] text-slate-500 mt-0.5">가격·중량·단백질을 입력하세요.</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-semibold text-slate-500">1회 제공당 가격 · 총 제공량</div>
+            <div id="calcPricePerServingVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
+            <div id="calcPricePerServingHint" class="text-[11px] text-slate-500 mt-0.5">총 제공 횟수와 총 단백질량이 표시됩니다.</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div id="calcDensityLabel" class="text-xs font-semibold text-slate-500">단백질 함량비 (%)</div>
+            <div id="calcDensityVal" class="text-lg font-extrabold text-slate-900 mt-1">-</div>
+            <div id="calcDensityHint" class="text-[11px] text-slate-500 mt-0.5">1회 제공 중량과 단백질을 입력하세요.</div>
           </div>
         </div>
 

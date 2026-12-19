@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -34,15 +34,18 @@ jobs:
           mkdir -p dist
           npx --yes tailwindcss@3 -c ./tailwind.config.js -i ./tailwind.input.css -o ./dist/tailwind.css --minify
           cp index.html style.css data.js script.js manifest.json sw.js favicon.svg icon-192.png icon-512.png og-image.png dist/
-          node -e "
-            const fs = require('fs');
-            let html = fs.readFileSync('dist/index.html', 'utf8');
-            html = html.replace(
-              /<!-- TAILWIND_ENTRY_START -->[\s\S]*?<!-- TAILWIND_ENTRY_END -->/,
-              '<link rel="stylesheet" href="./tailwind.css" />'
-            );
-            fs.writeFileSync('dist/index.html', html, 'utf8');
-          "
+          node - << 'EOF'
+          const fs = require('fs');
+          let html = fs.readFileSync('dist/index.html', 'utf8');
+          const next = html.replace(
+            /<!-- TAILWIND_ENTRY_START -->[\s\S]*?<!-- TAILWIND_ENTRY_END -->/,
+            '<link rel="stylesheet" href="./tailwind.css" />'
+          );
+          if (next === html) {
+            throw new Error('TAILWIND_ENTRY markers not found in index.html');
+          }
+          fs.writeFileSync('dist/index.html', next, 'utf8');
+          EOF
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

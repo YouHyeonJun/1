@@ -1994,7 +1994,7 @@ function handleCopySummary() {
 }
 
 function buildShareUrl(raw, memo = '') {
-  const baseUrl = `${location.origin}${location.pathname}`;
+  const baseUrl = location.origin && location.origin !== 'null' ? `${location.origin}${location.pathname}` : location.href.split('?')[0];
   const params = new URLSearchParams();
   params.set('q', raw);
   if (memo.trim()) params.set('name', memo.trim());
@@ -2276,58 +2276,112 @@ function runCompareAnalysis() {
 }
 
 function updateNutritionCalculator() {
-  const weightG = parseFloat(document.getElementById('calcWeightG')?.value);
-  const proteinG = parseFloat(document.getElementById('calcProteinG')?.value);
-  const sugarG = parseFloat(document.getElementById('calcSugarG')?.value);
   const priceWon = parseFloat(document.getElementById('calcPriceWon')?.value);
+  const totalWeight = parseFloat(document.getElementById('calcTotalWeight')?.value);
+  const unit = document.getElementById('calcWeightUnit')?.value === 'ml' ? 'ml' : 'g';
+  const servingWeight = parseFloat(document.getElementById('calcServingWeight')?.value);
+  const servingProtein = parseFloat(document.getElementById('calcServingProtein')?.value);
 
-  const pVal = document.getElementById('calcProteinPctVal');
-  const pHint = document.getElementById('calcProteinPctHint');
-  const sVal = document.getElementById('calcSugarPctVal');
-  const sHint = document.getElementById('calcSugarPctHint');
-  const prVal = document.getElementById('calcPricePerGVal');
-  const prHint = document.getElementById('calcPricePerGHint');
-  if (!pVal || !sVal || !prVal) return;
+  const unitLabel = document.getElementById('calcServingUnitLabel');
+  const servingInput = document.getElementById('calcServingWeight');
+  const totalInput = document.getElementById('calcTotalWeight');
+  const warnBox = document.getElementById('calcWarningBox');
+  const perGVal = document.getElementById('calcPricePerGVal');
+  const perGHint = document.getElementById('calcPricePerGHint');
+  const perServVal = document.getElementById('calcPricePerServingVal');
+  const perServHint = document.getElementById('calcPricePerServingHint');
+  const densityLabel = document.getElementById('calcDensityLabel');
+  const densityVal = document.getElementById('calcDensityVal');
+  const densityHint = document.getElementById('calcDensityHint');
 
-  if (Number.isFinite(weightG) && weightG > 0 && Number.isFinite(proteinG) && proteinG >= 0) {
-    const pct = (proteinG / weightG) * 100;
-    pVal.textContent = `${pct.toFixed(1)}%`;
-    if (pct > 100) {
-      pHint.textContent = '단백질(g)이 기준 중량(g)보다 큽니다. 입력 단위를 확인하세요.';
-    } else if (pct >= 70) {
-      pHint.textContent = '고순도 보충제(파우더) 수준의 단백질 비중입니다.';
-    } else if (pct >= 50) {
-      pHint.textContent = '중순도 혼합형·쉐이크 수준의 단백질 비중입니다.';
-    } else {
-      pHint.textContent = '간식·바·음료류 수준의 저함량 구간입니다.';
-    }
-  } else {
-    pVal.textContent = '-';
-    pHint.textContent = '기준 중량과 단백질을 입력하세요.';
+  if (unitLabel) unitLabel.textContent = unit;
+  if (servingInput) servingInput.placeholder = unit === 'ml' ? '예: 250' : '예: 30';
+  if (totalInput) totalInput.placeholder = unit === 'ml' ? '예: 6000' : '예: 1000';
+  if (densityLabel) {
+    densityLabel.textContent = unit === 'ml' ? '100ml당 단백질 (g)' : '단백질 함량비 (%)';
+  }
+  if (!perGVal || !perServVal || !densityVal) return;
+
+  const warnings = [];
+  const hasTotal = Number.isFinite(totalWeight) && totalWeight > 0;
+  const hasServing = Number.isFinite(servingWeight) && servingWeight > 0;
+  const hasProtein = Number.isFinite(servingProtein) && servingProtein >= 0;
+  const hasPrice = Number.isFinite(priceWon) && priceWon > 0;
+
+  if (hasTotal && hasServing && servingWeight > totalWeight) {
+    warnings.push('1회 제공 중량이 제품 총 중량보다 큽니다. 입력 단위를 확인하세요.');
+  }
+  if (unit === 'g' && hasServing && hasProtein && servingProtein > servingWeight) {
+    warnings.push('1회 제공 단백질(g)이 1회 제공 중량(g)보다 큽니다. 수치를 확인하세요.');
   }
 
-  if (Number.isFinite(sugarG) && sugarG >= 0 && Number.isFinite(weightG) && weightG > 0) {
-    const sPct = (sugarG / weightG) * 100;
-    sVal.textContent = `${sPct.toFixed(1)}%`;
-    if (Number.isFinite(proteinG) && proteinG > 0) {
-      const ratio = (sugarG / proteinG) * 100;
-      sHint.textContent = `단백질 10g당 당류 ${(ratio / 10).toFixed(1)}g 수준`;
+  if (warnBox) {
+    if (warnings.length > 0) {
+      warnBox.textContent = warnings.join(' ');
+      warnBox.classList.remove('hidden');
     } else {
-      sHint.textContent = '전체 중량 대비 법적 표시 당류 비중입니다.';
+      warnBox.textContent = '';
+      warnBox.classList.add('hidden');
     }
-  } else {
-    sVal.textContent = '-';
-    sHint.textContent = '당류(g) 입력 시 자동 산출됩니다.';
   }
 
-  if (Number.isFinite(priceWon) && priceWon > 0 && Number.isFinite(proteinG) && proteinG > 0) {
-    const perG = priceWon / proteinG;
-    const per20g = Math.round(perG * 20);
-    prVal.textContent = `${Math.round(perG).toLocaleString('ko-KR')}원 / g`;
-    prHint.textContent = `단백질 20g 섭취 기준 약 ${per20g.toLocaleString('ko-KR')}원`;
+  // 1. 총 제공 횟수 & 총 단백질량 & 1회당 가격
+  const servings = hasTotal && hasServing ? totalWeight / servingWeight : null;
+  const totalProtein = servings !== null && hasProtein ? servings * servingProtein : null;
+
+  if (servings !== null) {
+    if (hasPrice) {
+      const pricePerServing = Math.round(priceWon / servings);
+      perServVal.textContent = `${pricePerServing.toLocaleString('ko-KR')}원 / 회`;
+    } else {
+      perServVal.textContent = `총 ${servings.toFixed(1)}회`;
+    }
+    perServHint.textContent = totalProtein !== null
+      ? `총 ${servings.toFixed(1)}회 제공 · 총 단백질 ${totalProtein.toFixed(1)}g`
+      : `총 ${servings.toFixed(1)}회 제공 (1회 단백질을 입력하면 총 단백질 산출)`;
   } else {
-    prVal.textContent = '-';
-    prHint.textContent = '가격(원)과 총 단백질(g) 기준입니다.';
+    perServVal.textContent = '-';
+    perServHint.textContent = '총 제공 횟수와 총 단백질량이 표시됩니다.';
+  }
+
+  // 2. 단백질 1g당 단가 & 단백질 20g 섭취 비용
+  if (hasPrice && totalProtein !== null && totalProtein > 0) {
+    const pricePerG = priceWon / totalProtein;
+    const cost20g = Math.round(pricePerG * 20);
+    perGVal.textContent = `${Math.round(pricePerG).toLocaleString('ko-KR')}원 / g`;
+    perGHint.textContent = `단백질 20g 섭취 비용 약 ${cost20g.toLocaleString('ko-KR')}원`;
+  } else {
+    perGVal.textContent = '-';
+    perGHint.textContent = '가격·중량·단백질을 입력하세요.';
+  }
+
+  // 3. 단백질 밀도 (g: 함량비 %, ml: 100ml당 단백질 g)
+  if (hasServing && hasProtein) {
+    const per100 = (servingProtein / servingWeight) * 100;
+    if (unit === 'ml') {
+      densityVal.textContent = `${per100.toFixed(1)}g / 100ml`;
+      if (per100 >= 8) {
+        densityHint.textContent = '고단백 RTD 음료 수준 (100ml당 8g 이상)';
+      } else if (per100 >= 5) {
+        densityHint.textContent = '중함량 단백질 음료·두유 수준 (100ml당 5~7.9g)';
+      } else {
+        densityHint.textContent = '저함량·일반 음료 수준 (100ml당 5g 미만)';
+      }
+    } else {
+      densityVal.textContent = `${per100.toFixed(1)}%`;
+      if (per100 > 100) {
+        densityHint.textContent = '단백질(g)이 1회 중량(g)보다 큽니다.';
+      } else if (per100 >= 70) {
+        densityHint.textContent = '고순도 보충제(파우더) 수준 (70% 이상)';
+      } else if (per100 >= 50) {
+        densityHint.textContent = '중순도 혼합형·쉐이크 수준 (50~69%)';
+      } else {
+        densityHint.textContent = '간식·바·일반 식품 수준 (50% 미만)';
+      }
+    }
+  } else {
+    densityVal.textContent = '-';
+    densityHint.textContent = '1회 제공 중량과 단백질을 입력하세요.';
   }
 }
 
@@ -2432,18 +2486,23 @@ function setupStep2EventListeners() {
     });
   }
 
-  ['calcWeightG', 'calcProteinG', 'calcSugarG', 'calcPriceWon'].forEach(id => {
+  ['calcPriceWon', 'calcTotalWeight', 'calcServingWeight', 'calcServingProtein'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', updateNutritionCalculator);
   });
+  const calcUnitSel = document.getElementById('calcWeightUnit');
+  if (calcUnitSel) {
+    calcUnitSel.addEventListener('change', updateNutritionCalculator);
+  }
 
   const calcResetBtn = document.getElementById('calcResetBtn');
   if (calcResetBtn) {
     calcResetBtn.addEventListener('click', () => {
-      ['calcWeightG', 'calcProteinG', 'calcSugarG', 'calcPriceWon'].forEach(id => {
+      ['calcPriceWon', 'calcTotalWeight', 'calcServingWeight', 'calcServingProtein'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
+      if (calcUnitSel) calcUnitSel.value = 'g';
       updateNutritionCalculator();
     });
   }
