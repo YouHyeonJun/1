@@ -27,7 +27,8 @@ const ANALYSIS_CONFIG = {
     HIGH_SUGAR_TIERS: [1, 2],
     FREE_AMINO_SPIKING_MAX_POS: 9
   },
-  TOAST_DURATION_MS: 2200
+  TOAST_DURATION_MS: 2200,
+  INPUT_DEBOUNCE_MS: 180
 };
 
 const TRUNCATION_PATTERNS = [
@@ -93,6 +94,10 @@ const SUGAR_MASK_PATTERNS = [
 
 const PROTEIN_MASK_KEYWORDS = [
   '카제인나트륨', '탈지분유', '전지분유'
+];
+
+const PROTEIN_MASK_PATTERNS = [
+  /(?:L[-\s]?)?글루타민산(?:나트륨|칼륨|칼슘)?/gi
 ];
 
 const SUGAR_TIER_META = {

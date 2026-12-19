@@ -4,8 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>단백질 · 당류 원재료명 정밀 판독기</title>
-  <!-- Tailwind CSS CDN -->
+  <meta name="description" content="숨은 당류·감미료 1~3그룹 분류 및 근합성 효율 1~9순위 기반 단백질 품질 정밀 분석 도구 (식약처·해외 라벨 지원)" />
+  <meta name="theme-color" content="#0F172A" />
+
+  <!-- Open Graph / Social Share (카카오톡 등 일부 크롤러용 절대 URL이 필요하면 og:image를 https://<계정>.github.io/<저장소>/og-image.png 로 교체) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:site_name" content="단백질 · 당류 원재료명 정밀 판독기" />
+  <meta property="og:title" content="단백질 · 당류 원재료명 정밀 판독기" />
+  <meta property="og:description" content="숨은 당류·감미료 1~3그룹 분류 및 근합성 효율 1~9순위 기반 단백질 품질 정밀 분석" />
+  <meta property="og:image" content="./og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="단백질 · 당류 원재료명 정밀 판독기" />
+  <meta name="twitter:description" content="숨은 당류·감미료 분류 및 근합성 효율 기반 단백질 품질 정밀 분석" />
+  <meta name="twitter:image" content="./og-image.png" />
+
+  <!-- Favicon & PWA -->
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Tailwind CSS (GitHub Actions 배포 시 정적 tailwind.css로 자동 교체됨) -->
+  <!-- TAILWIND_ENTRY_START -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- TAILWIND_ENTRY_END -->
   <!-- Pretendard Font CDN -->
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="./style.css" />
@@ -291,20 +315,20 @@
       <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 class="text-base sm:text-lg font-bold text-slate-900">전체 분류 기준표 및 판정 알고리즘</h3>
-          <p class="text-xs text-slate-500 mt-0.5">단백질 근합성 1~9순위·가중치 규칙 및 당류·감미료 1~3그룹 기준을 확인하세요.</p>
+          <p class="text-xs text-slate-500 mt-0.5">당류·감미료 1~3그룹 기준 및 단백질 근합성 1~9순위·가중치 규칙을 확인하세요.</p>
         </div>
-        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start sm:self-center">
-          <button type="button" id="refTabProtein" data-ref-tab="protein" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition">단백질 근합성 기준표</button>
-          <button type="button" id="refTabSugar" data-ref-tab="sugar" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">당류·감미료 기준표</button>
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start sm:self-center" role="tablist" aria-label="전체 분류 기준표 탭">
+          <button type="button" id="refTabSugar" data-ref-tab="sugar" role="tab" aria-selected="true" aria-controls="referenceBody" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">당류·감미료 기준표</button>
+          <button type="button" id="refTabProtein" data-ref-tab="protein" role="tab" aria-selected="false" aria-controls="referenceBody" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">단백질 근합성 기준표</button>
         </div>
       </div>
-      <div id="referenceBody" class="p-4 sm:p-6 bg-slate-50/40"></div>
+      <div id="referenceBody" role="tabpanel" aria-labelledby="refTabSugar" class="p-4 sm:p-6 bg-slate-50/40"></div>
     </section>
 
   </main>
 
   <!-- Toast -->
-  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+  <div id="toastBox" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
     <div id="toastMessage" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg">알림</div>
   </div>
 

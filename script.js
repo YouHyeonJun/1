@@ -529,7 +529,7 @@ function analyzeProteins(topBlocks, sugarResult) {
   let isBlendProduct = false;
 
   for (const blk of topBlocks) {
-    const { maskedText, maskedFound } = applyMasking(blk.raw, PROTEIN_MASK_KEYWORDS);
+    const { maskedText, maskedFound } = applyMasking(blk.raw, PROTEIN_MASK_KEYWORDS, PROTEIN_MASK_PATTERNS);
     maskedFound.forEach(k => maskedSet.add(k));
 
     const { baseName, outerText, bracketGroups, hasBracket } = extractTopLevelBrackets(maskedText);
@@ -1044,30 +1044,30 @@ function renderProteinUI(proteinRes, hasInput) {
   if (verdict === '추천') {
     if (proteinRes.isHighSugarLowProtein) {
       card.className = 'rounded-2xl border p-4 sm:p-5 bg-amber-50/70 border-amber-300 transition-all overflow-visible';
-      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-sm';
       titleEl.textContent = '단백질 원료 질은 우수하나, 고당류·소량 배합 제품입니다.';
       descEl.textContent = `배합된 단백질 자체의 근합성 효율은 높지만(${recMaxStr}위 이하), 앞순위가 당류로 채워진 간식류 특성에 유의하세요.`;
     } else {
       card.className = 'rounded-2xl border p-4 sm:p-5 bg-emerald-50/70 border-emerald-200 transition-all overflow-visible';
-      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-sm';
       titleEl.textContent = '근합성 효율이 우수한 완전 단백질 중심 배합입니다.';
       descEl.textContent = `필수아미노산(EAA) 균형과 류신 밀도가 높은 상위권 단백질 원료가 주를 이룹니다(가중 평균 ${recMaxStr}위 이하).`;
     }
   } else if (verdict === '무난') {
     if (proteinRes.isHighSugarLowProtein) {
       card.className = 'rounded-2xl border p-4 sm:p-5 bg-amber-50/70 border-amber-300 transition-all overflow-visible';
-      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-sm';
       titleEl.textContent = '단백질 원료는 무난하나, 고당류·소량 배합 제품입니다.';
       descEl.textContent = '단백질 품질은 실용적인 수준이나 앞순위 고혈당 당류 비중이 높아 보충제 대용으로는 적합하지 않습니다.';
     } else {
       card.className = 'rounded-2xl border p-4 sm:p-5 bg-amber-50/50 border-amber-200 transition-all overflow-visible';
-      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+      gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-sm';
       titleEl.textContent = '일상적인 단백질 보충에 무난한 배합입니다.';
       descEl.textContent = `대두단백이나 상호 보완 식물성·혼합 배합으로 필수아미노산 균형을 갖춘 수준입니다(가중 평균 ${recMaxStr}위 초과 ~ ${okMaxStr}위 이하).`;
     }
   } else {
     card.className = 'rounded-2xl border p-4 sm:p-5 bg-rose-50/70 border-rose-200 transition-all overflow-visible';
-    gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-rose-600 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-xs';
+    gradeBadge.className = 'px-3.5 py-2.5 rounded-xl bg-rose-600 text-white font-extrabold text-base sm:text-lg shrink-0 text-center min-w-[72px] shadow-sm';
     titleEl.textContent = proteinRes.isRank9Override
       ? `주원료에 근합성 효율이 극히 낮은 ${LATE_RANK9_DAMPING.TARGET_RANK}위 원료가 포함되어 재검토가 필요합니다.`
       : '근합성 효율이 낮거나 제한 아미노산 한계가 있는 배합입니다.';
@@ -1236,7 +1236,7 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
     });
   }
 
-  // Priority 3: 단백질 예외 마스킹 원료 (당류 2그룹인 탈지·전지분유는 당류 하이라이트 우선)
+  // Priority 3: 단백질 예외 마스킹 원료 (당류 2그룹인 탈지·전지분유는 당류 하이라이트 우선, 단백질 매칭보다는 우선)
   const sortedProteinMasks = [...PROTEIN_MASK_KEYWORDS].sort((a, b) => b.length - a.length);
   for (const kw of sortedProteinMasks) {
     addRegexMatches(
@@ -1246,8 +1246,16 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
       '단백질 예외 마스킹 원료 (단백질 판독 제외)'
     );
   }
+  for (const pat of PROTEIN_MASK_PATTERNS) {
+    addRegexMatches(
+      new RegExp(pat.source, 'gi'),
+      3,
+      'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+      '단백질 예외 마스킹 원료 (단백질 판독 제외)'
+    );
+  }
 
-  // Priority 2B: 단백질 1~9순위
+  // Priority 4: 단백질 1~9순위 (단백질 예외 마스킹보다 후순위)
   for (const { alias, entry } of SORTED_PROTEIN_CANDIDATES) {
     if (entry.ambiguous && proteinRes.unwrappedWrappers && proteinRes.unwrappedWrappers.has(entry.canonical)) {
       continue;
@@ -1270,14 +1278,14 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
     const label = isPromoted
       ? `단백질 5위 승격 (원래 ${entry.rank}위) · ${entry.canonical}`
       : `단백질 ${effRank}위 · ${entry.canonical}${entry.subType === '9B' ? ' (유리아미노산 스파이킹 주의)' : ''}`;
-    addRegexMatches(buildKeywordRegex(alias, 'gi'), 2, cls, label);
+    addRegexMatches(buildKeywordRegex(alias, 'gi'), 4, cls, label);
   }
 
   // 영문 9B 변형 추가 매칭 (PROTEIN_DB regex 항목에서 자동 생성)
   for (const entry of REGEX_PROTEIN_ENTRIES) {
     addRegexMatches(
       new RegExp(entry.regex.source, 'gi'),
-      2,
+      4,
       'px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold underline decoration-dashed decoration-rose-600 underline-offset-2 mx-0.5',
       `단백질 ${entry.rank}위 · ${entry.canonical} (유리아미노산 스파이킹 주의)`
     );
@@ -1346,8 +1354,9 @@ function formatProteinRefItems(rank) {
     .map(e => (e.ambiguous ? `${e.canonical}(미해소 시)` : e.canonical))
     .join(', ');
 }
-let activeRefTab = 'protein';
+let activeRefTab = 'sugar';
 let lastSugarRes = null;
+let refreshSugarRefExplorer = null;
 
 function getDefaultSelectedSugarByTier(sugarRes) {
   const map = { 1: null, 2: null, 3: null };
@@ -1368,8 +1377,13 @@ function setRefTab(tab) {
   const btnS = document.getElementById('refTabSugar');
   const body = document.getElementById('referenceBody');
 
+  if (btnP) btnP.setAttribute('aria-selected', tab === 'protein' ? 'true' : 'false');
+  if (btnS) btnS.setAttribute('aria-selected', tab === 'sugar' ? 'true' : 'false');
+  if (body) body.setAttribute('aria-labelledby', tab === 'protein' ? 'refTabProtein' : 'refTabSugar');
+
   if (tab === 'protein') {
-    btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition';
+    refreshSugarRefExplorer = null;
+    btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
     btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
 
     const {
@@ -1383,7 +1397,7 @@ function setRefTab(tab) {
     const recMaxStr = VERDICT_THRESHOLDS.RECOMMEND_MAX.toFixed(2);
     const okMaxStr = VERDICT_THRESHOLDS.OK_MAX.toFixed(2);
     const decayRatioText = formatDecayRatioText(DECAY_RATE, TOP_BLOCK_LIMIT);
-    const proteinMaskText = PROTEIN_MASK_KEYWORDS.join('·');
+    const proteinMaskText = [...PROTEIN_MASK_KEYWORDS, '글루타민산류(MSG)'].join('·');
 
     const proteinRows = Object.keys(PROTEIN_RANK_META)
       .map(Number)
@@ -1479,7 +1493,7 @@ function setRefTab(tab) {
         </div>
       </div>`;
   } else {
-    btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-2xs transition';
+    btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
     btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
 
     const maskChipsHtml = SUGAR_MASK_KEYWORDS
@@ -1540,19 +1554,20 @@ function setupSugarRefExplorer() {
   const tierChipStyles = {
     1: {
       base: 'bg-rose-50/80 text-rose-900 border-rose-200 hover:bg-rose-100',
-      active: 'bg-rose-600 text-white border-rose-600 shadow-xs'
+      active: 'bg-rose-600 text-white border-rose-600 shadow-sm'
     },
     2: {
       base: 'bg-orange-50/80 text-orange-900 border-orange-200 hover:bg-orange-100',
-      active: 'bg-orange-600 text-white border-orange-600 shadow-xs'
+      active: 'bg-orange-600 text-white border-orange-600 shadow-sm'
     },
     3: {
       base: 'bg-emerald-50/80 text-emerald-900 border-emerald-200 hover:bg-emerald-100',
-      active: 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+      active: 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
     }
   };
 
   const selectedByTier = getDefaultSelectedSugarByTier(lastSugarRes);
+  const userTouchedTiers = new Set();
 
   const renderGroups = (rawQuery = '') => {
     const query = rawQuery.trim().toLowerCase();
@@ -1619,8 +1634,7 @@ function setupSugarRefExplorer() {
           const isDetectedFirst = Boolean(
             lastSugarRes &&
             lastSugarRes.grouped[tier] &&
-            lastSugarRes.grouped[tier][0] &&
-            lastSugarRes.grouped[tier][0].name === entry.name
+            lastSugarRes.grouped[tier].some(item => item.name === entry.name)
           );
           const detectedBadge = isDetectedFirst
             ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">현재 판독 검출</span>'
@@ -1674,6 +1688,7 @@ function setupSugarRefExplorer() {
     const closeBtn = e.target.closest('[data-sugar-close-tier]');
     if (closeBtn) {
       const tier = Number(closeBtn.dataset.sugarCloseTier);
+      userTouchedTiers.add(tier);
       selectedByTier[tier] = null;
       renderGroups(searchInput ? searchInput.value : '');
       return;
@@ -1682,6 +1697,7 @@ function setupSugarRefExplorer() {
     if (chip) {
       const idx = Number(chip.dataset.sugarIdx);
       const tier = Number(chip.dataset.sugarTier);
+      userTouchedTiers.add(tier);
       selectedByTier[tier] = selectedByTier[tier] === idx ? null : idx;
       renderGroups(searchInput ? searchInput.value : '');
     }
@@ -1698,6 +1714,16 @@ function setupSugarRefExplorer() {
     });
   }
 
+  refreshSugarRefExplorer = () => {
+    const defaults = getDefaultSelectedSugarByTier(lastSugarRes);
+    [1, 2, 3].forEach(tier => {
+      if (!userTouchedTiers.has(tier)) {
+        selectedByTier[tier] = defaults[tier];
+      }
+    });
+    renderGroups(searchInput ? searchInput.value : '');
+  };
+
   renderGroups('');
 }
 
@@ -1705,6 +1731,14 @@ function setupSugarRefExplorer() {
    6. 이벤트 바인딩 & 실행 컨트롤러
 ========================================================================= */
 let toastTimer = null;
+let inputDebounceTimer = null;
+
+function cancelPendingInputAnalysis() {
+  if (inputDebounceTimer) {
+    clearTimeout(inputDebounceTimer);
+    inputDebounceTimer = null;
+  }
+}
 function showToast(msg) {
   const box = document.getElementById('toastBox');
   const text = document.getElementById('toastMessage');
@@ -1724,6 +1758,7 @@ function scrollToReference() {
 }
 
 function runAnalysisFromInput(showFeedback) {
+  cancelPendingInputAnalysis();
   const raw = document.getElementById('ingredientInput').value;
   const hasInput = raw.trim().length > 0;
   const prep = preprocessRawText(raw);
@@ -1745,11 +1780,8 @@ function runAnalysisFromInput(showFeedback) {
   renderProteinUI(proteinRes, hasInput);
   renderHighlightUI(raw, prep, sugarRes, proteinRes);
 
-  if (activeRefTab === 'sugar') {
-    const refSearch = document.getElementById('sugarRefSearchInput');
-    if (!refSearch || !refSearch.value.trim()) {
-      setRefTab('sugar');
-    }
+  if (activeRefTab === 'sugar' && typeof refreshSugarRefExplorer === 'function') {
+    refreshSugarRefExplorer();
   }
 
   if (showFeedback) {
@@ -1823,7 +1855,13 @@ function setupTooltips() {
 function setupEventListeners() {
   const input = document.getElementById('ingredientInput');
   if (input) {
-    input.addEventListener('input', () => runAnalysisFromInput(false));
+    input.addEventListener('input', () => {
+      cancelPendingInputAnalysis();
+      inputDebounceTimer = setTimeout(() => {
+        inputDebounceTimer = null;
+        runAnalysisFromInput(false);
+      }, ANALYSIS_CONFIG.INPUT_DEBOUNCE_MS || 180);
+    });
   }
 
   const scrollBtn = document.getElementById('scrollToRefBtn');
@@ -1883,6 +1921,15 @@ document.addEventListener('DOMContentLoaded', () => {
   renderSampleButtons();
   setupEventListeners();
   setupTooltips();
-  setRefTab('protein');
+  setRefTab('sugar');
   runAnalysisFromInput(false);
 });
+
+if (
+  'serviceWorker' in navigator &&
+  (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  });
+}
