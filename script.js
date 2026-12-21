@@ -4,6 +4,80 @@
 ========================================================================= */
 const REGEX_PROTEIN_ENTRIES = PROTEIN_DB.filter(entry => entry.regex);
 
+const UI_STYLE = {
+  MASK_HIGHLIGHT: 'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+  REF_TAB_ACTIVE: 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition',
+  REF_TAB_INACTIVE: 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition',
+  MODE_TAB_ACTIVE: 'px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition',
+  MODE_TAB_INACTIVE: 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition',
+  VERDICT_SOFT: {
+    '추천': 'bg-emerald-100 text-emerald-800',
+    '무난': 'bg-amber-100 text-amber-800',
+    '고려': 'bg-rose-100 text-rose-800',
+    '미검출': 'bg-slate-200 text-slate-600'
+  }
+};
+
+function getVerdictSolidCls(verdict, isHighSugarLowProtein = false) {
+  if (verdict === '추천') return isHighSugarLowProtein ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white';
+  if (verdict === '무난') return 'bg-amber-500 text-white';
+  if (verdict === '고려') return 'bg-rose-600 text-white';
+  return 'bg-slate-200 text-slate-600';
+}
+
+function getProteinFlagSummaries(proteinRes) {
+  if (!proteinRes || proteinRes.items.length === 0) return [];
+  const flags = [];
+  if (proteinRes.isRank9Override) {
+    flags.push({
+      key: 'rank9Override',
+      shortLabel: '9위 주원료 하향',
+      summaryLabel: '9위 주원료 강제 하향',
+      chipCls: 'bg-rose-100 text-rose-800'
+    });
+  }
+  if (proteinRes.isHighSugarLowProtein) {
+    flags.push({
+      key: 'highSugarLowProtein',
+      shortLabel: '고당류·저함량 주의',
+      summaryLabel: '고당류·저함량 교차 주의',
+      chipCls: 'bg-amber-100 text-amber-900'
+    });
+  } else if (proteinRes.isLowProteinPos) {
+    flags.push({
+      key: 'lowProteinPos',
+      shortLabel: '배합 비중 낮음',
+      summaryLabel: '배합 비중 낮음 주의',
+      chipCls: 'bg-amber-100 text-amber-900'
+    });
+  }
+  if (proteinRes.hasTopFreeAminoSpiking) {
+    flags.push({
+      key: 'freeAminoSpiking',
+      shortLabel: '9B 스파이킹 주의',
+      summaryLabel: '9B 유리아미노산 스파이킹 주의',
+      chipCls: 'bg-rose-100 text-rose-800'
+    });
+  }
+  if (proteinRes.isBlendProduct) {
+    flags.push({
+      key: 'blendProduct',
+      shortLabel: '블랜드형',
+      summaryLabel: '',
+      chipCls: 'bg-slate-100 text-slate-700'
+    });
+  }
+  if (proteinRes.hasPeaGrainPromotion) {
+    flags.push({
+      key: 'peaGrainPromotion',
+      shortLabel: '완두+곡물 5위 승격',
+      summaryLabel: '완두+곡물 5위 승격',
+      chipCls: 'bg-blue-100 text-blue-800'
+    });
+  }
+  return flags;
+}
+
 /* =========================================================================
    1. Step 1: 전처리(괄호 깊이 0 기준 알레르기 절단·마스킹) & 괄호 스택 파서
 ========================================================================= */
@@ -1210,7 +1284,7 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
     addRegexMatches(
       buildKeywordRegex(kw, 'gi'),
       1,
-      'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+      UI_STYLE.MASK_HIGHLIGHT,
       '당류 예외 마스킹 원료 (판독 제외)'
     );
   }
@@ -1218,7 +1292,7 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
     addRegexMatches(
       new RegExp(pat.source, 'gi'),
       1,
-      'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+      UI_STYLE.MASK_HIGHLIGHT,
       '당류 예외 마스킹 원료 (판독 제외)'
     );
   }
@@ -1242,7 +1316,7 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
     addRegexMatches(
       buildKeywordRegex(kw, 'gi'),
       3,
-      'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+      UI_STYLE.MASK_HIGHLIGHT,
       '단백질 예외 마스킹 원료 (단백질 판독 제외)'
     );
   }
@@ -1250,7 +1324,7 @@ function renderHighlightUI(rawText, prep, sugarRes, proteinRes) {
     addRegexMatches(
       new RegExp(pat.source, 'gi'),
       3,
-      'px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-dashed border-slate-400 font-medium mx-0.5',
+      UI_STYLE.MASK_HIGHLIGHT,
       '단백질 예외 마스킹 원료 (단백질 판독 제외)'
     );
   }
@@ -1359,6 +1433,7 @@ let lastSugarRes = null;
 let lastProteinRes = null;
 let refreshSugarRefExplorer = null;
 let activeAppMode = 'single';
+let lastCalcSnapshot = null;
 
 function getDefaultSelectedSugarByTier(sugarRes) {
   const map = { 1: null, 2: null, 3: null };
@@ -1385,8 +1460,8 @@ function setRefTab(tab) {
 
   if (tab === 'protein') {
     refreshSugarRefExplorer = null;
-    btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
-    btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+    btnP.className = UI_STYLE.REF_TAB_ACTIVE;
+    btnS.className = UI_STYLE.REF_TAB_INACTIVE;
 
     const {
       DECAY_RATE,
@@ -1495,8 +1570,8 @@ function setRefTab(tab) {
         </div>
       </div>`;
   } else {
-    btnS.className = 'px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
-    btnP.className = 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+    btnS.className = UI_STYLE.REF_TAB_ACTIVE;
+    btnP.className = UI_STYLE.REF_TAB_INACTIVE;
 
     const maskChipsHtml = SUGAR_MASK_KEYWORDS
       .map(k => `<code>${escapeHTML(k)}</code>`)
@@ -1984,11 +2059,9 @@ function buildAnalysisSummaryText(raw, sugarRes, proteinRes, memo = '') {
     ? `• 당류·감미료: ${sugarParts.join(' / ')}`
     : '• 당류·감미료: 검출 없음';
 
-  const flags = [];
-  if (proteinRes && proteinRes.isRank9Override) flags.push('9위 주원료 강제 하향');
-  if (proteinRes && proteinRes.isHighSugarLowProtein) flags.push('고당류·저함량 교차 주의');
-  if (proteinRes && proteinRes.hasTopFreeAminoSpiking) flags.push('9B 유리아미노산 스파이킹 주의');
-  if (proteinRes && proteinRes.hasPeaGrainPromotion) flags.push('완두+곡물 5위 승격');
+  const flags = getProteinFlagSummaries(proteinRes)
+    .map(f => f.summaryLabel)
+    .filter(Boolean);
   const flagLine = flags.length > 0 ? `• 참고 플래그: ${flags.join(', ')}` : '';
 
   return [header, protLine, sugarLine, flagLine].filter(Boolean).join('\n');
@@ -2100,12 +2173,7 @@ function renderHistoryUI() {
   section.classList.remove('hidden');
   if (countEl) countEl.textContent = `(${list.length}/${HISTORY_MAX_ITEMS})`;
 
-  const verdictClsMap = {
-    '추천': 'bg-emerald-100 text-emerald-800',
-    '무난': 'bg-amber-100 text-amber-800',
-    '고려': 'bg-rose-100 text-rose-800',
-    '미검출': 'bg-slate-200 text-slate-600'
-  };
+  const verdictClsMap = UI_STYLE.VERDICT_SOFT;
 
   container.innerHTML = list
     .map(item => {
@@ -2137,14 +2205,14 @@ function setAppMode(mode) {
   if (btnSingle) {
     btnSingle.setAttribute('aria-selected', isCompare ? 'false' : 'true');
     btnSingle.className = isCompare
-      ? 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition'
-      : 'px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
+      ? UI_STYLE.MODE_TAB_INACTIVE
+      : UI_STYLE.MODE_TAB_ACTIVE;
   }
   if (btnCompare) {
     btnCompare.setAttribute('aria-selected', isCompare ? 'true' : 'false');
     btnCompare.className = isCompare
-      ? 'px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition'
-      : 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      ? UI_STYLE.MODE_TAB_ACTIVE
+      : UI_STYLE.MODE_TAB_INACTIVE;
   }
 
   [singleInput, singleResults, highlight].forEach(el => {
@@ -2169,13 +2237,9 @@ function analyzeSingleSnapshot(rawText) {
 
 function formatCompareFlags(proteinRes) {
   if (!proteinRes || proteinRes.items.length === 0) return '<span class="text-slate-400">없음</span>';
-  const tags = [];
-  if (proteinRes.isRank9Override) tags.push('<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">9위 주원료 하향</span>');
-  if (proteinRes.isHighSugarLowProtein) tags.push('<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">고당류·저함량 주의</span>');
-  else if (proteinRes.isLowProteinPos) tags.push('<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">배합 비중 낮음</span>');
-  if (proteinRes.hasTopFreeAminoSpiking) tags.push('<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">9B 스파이킹 주의</span>');
-  if (proteinRes.isBlendProduct) tags.push('<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">블랜드형</span>');
-  if (proteinRes.hasPeaGrainPromotion) tags.push('<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">완두+곡물 5위 승격</span>');
+  const tags = getProteinFlagSummaries(proteinRes).map(
+    f => `<span class="px-1.5 py-0.5 rounded ${f.chipCls} font-semibold">${escapeHTML(f.shortLabel)}</span>`
+  );
   return tags.length > 0 ? `<div class="flex flex-wrap gap-1">${tags.join('')}</div>` : '<span class="text-emerald-700 font-semibold">특이 경고 없음</span>';
 }
 
@@ -2183,9 +2247,7 @@ function formatCompareGrade(snap) {
   if (!snap.hasInput) return '<span class="text-slate-400">미입력</span>';
   const p = snap.proteinRes;
   if (!p || p.items.length === 0) return '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold">미검출</span>';
-  const cls = p.verdict === '추천'
-    ? (p.isHighSugarLowProtein ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white')
-    : (p.verdict === '무난' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white');
+  const cls = getVerdictSolidCls(p.verdict, p.isHighSugarLowProtein);
   return `<span class="px-2 py-0.5 rounded-md font-extrabold ${cls}">${escapeHTML(p.verdict)}</span> <span class="font-bold text-slate-800 ml-1">${p.weightedRank.toFixed(2)}위</span>`;
 }
 
@@ -2310,13 +2372,76 @@ function syncCalcUnitUI() {
   }
 }
 
+function computeProteinCalcSnapshot({ priceWon, totalWeight, unit, servingWeight, servingProtein }) {
+  const safeUnit = unit === 'ml' ? 'ml' : 'g';
+  const hasPrice = Number.isFinite(priceWon) && priceWon > 0;
+  const hasTotal = Number.isFinite(totalWeight) && totalWeight > 0;
+  const hasServing = Number.isFinite(servingWeight) && servingWeight > 0;
+  const hasProtein = Number.isFinite(servingProtein) && servingProtein >= 0;
+
+  const warnings = [];
+  if (hasTotal && hasServing && servingWeight > totalWeight) {
+    warnings.push('1회 제공 중량이 제품 총 중량보다 큽니다. 입력 단위를 확인하세요.');
+  }
+  if (safeUnit === 'g' && hasServing && hasProtein && servingProtein > servingWeight) {
+    warnings.push('1회 제공 단백질(g)이 1회 제공 중량(g)보다 큽니다. 수치를 확인하세요.');
+  }
+
+  const servings = hasTotal && hasServing ? totalWeight / servingWeight : null;
+  const totalProtein = servings !== null && hasProtein ? servings * servingProtein : null;
+  const pricePerServing = servings !== null && hasPrice ? Math.round(priceWon / servings) : null;
+  const pricePerG = hasPrice && totalProtein !== null && totalProtein > 0 ? priceWon / totalProtein : null;
+  const cost20g = pricePerG !== null ? Math.round(pricePerG * 20) : null;
+
+  let densityValue = null;
+  let densityText = '-';
+  let densityHint = '1회 제공 중량과 단백질을 입력하세요.';
+  if (hasServing && hasProtein) {
+    densityValue = (servingProtein / servingWeight) * 100;
+    if (safeUnit === 'ml') {
+      densityText = `${densityValue.toFixed(1)}g / 100ml`;
+      if (densityValue >= 8) densityHint = '고단백 RTD 음료 수준 (100ml당 8g 이상)';
+      else if (densityValue >= 5) densityHint = '중함량 단백질 음료·두유 수준 (100ml당 5~7.9g)';
+      else densityHint = '저함량·일반 음료 수준 (100ml당 5g 미만)';
+    } else {
+      densityText = `${densityValue.toFixed(1)}%`;
+      if (densityValue > 100) densityHint = '단백질(g)이 1회 중량(g)보다 큽니다.';
+      else if (densityValue >= 70) densityHint = '고순도 보충제(파우더) 수준 (70% 이상)';
+      else if (densityValue >= 50) densityHint = '중순도 혼합형·쉐이크 수준 (50~69%)';
+      else densityHint = '간식·바·일반 식품 수준 (50% 미만)';
+    }
+  }
+
+  return {
+    unit: safeUnit,
+    hasAnyInput: hasPrice || hasTotal || hasServing || hasProtein,
+    hasPrice,
+    hasTotal,
+    hasServing,
+    hasProtein,
+    warnings,
+    servings,
+    totalProtein,
+    pricePerServing,
+    pricePerG,
+    cost20g,
+    densityLabel: safeUnit === 'ml' ? '100ml당 단백질 (g)' : '단백질 함량비 (%)',
+    densityValue,
+    densityText,
+    densityHint
+  };
+}
+
 function updateNutritionCalculator(showFeedback = false) {
   syncCalcUnitUI();
-  const priceWon = parseCalcNumber('calcPriceWon');
-  const totalWeight = parseCalcNumber('calcTotalWeight');
-  const unit = document.getElementById('calcWeightUnit')?.value === 'ml' ? 'ml' : 'g';
-  const servingWeight = parseCalcNumber('calcServingWeight');
-  const servingProtein = parseCalcNumber('calcServingProtein');
+  const snap = computeProteinCalcSnapshot({
+    priceWon: parseCalcNumber('calcPriceWon'),
+    totalWeight: parseCalcNumber('calcTotalWeight'),
+    unit: document.getElementById('calcWeightUnit')?.value,
+    servingWeight: parseCalcNumber('calcServingWeight'),
+    servingProtein: parseCalcNumber('calcServingProtein')
+  });
+  lastCalcSnapshot = snap.hasAnyInput ? snap : null;
 
   const warnBox = document.getElementById('calcWarningBox');
   const perGVal = document.getElementById('calcPricePerGVal');
@@ -2328,22 +2453,9 @@ function updateNutritionCalculator(showFeedback = false) {
 
   if (!perGVal || !perServVal || !densityVal) return;
 
-  const warnings = [];
-  const hasTotal = Number.isFinite(totalWeight) && totalWeight > 0;
-  const hasServing = Number.isFinite(servingWeight) && servingWeight > 0;
-  const hasProtein = Number.isFinite(servingProtein) && servingProtein >= 0;
-  const hasPrice = Number.isFinite(priceWon) && priceWon > 0;
-
-  if (hasTotal && hasServing && servingWeight > totalWeight) {
-    warnings.push('1회 제공 중량이 제품 총 중량보다 큽니다. 입력 단위를 확인하세요.');
-  }
-  if (unit === 'g' && hasServing && hasProtein && servingProtein > servingWeight) {
-    warnings.push('1회 제공 단백질(g)이 1회 제공 중량(g)보다 큽니다. 수치를 확인하세요.');
-  }
-
   if (warnBox) {
-    if (warnings.length > 0) {
-      warnBox.textContent = warnings.join(' ');
+    if (snap.warnings.length > 0) {
+      warnBox.textContent = snap.warnings.join(' ');
       warnBox.classList.remove('hidden');
     } else {
       warnBox.textContent = '';
@@ -2351,71 +2463,31 @@ function updateNutritionCalculator(showFeedback = false) {
     }
   }
 
-  // 1. 총 제공 횟수 & 총 단백질량 & 1회당 가격
-  const servings = hasTotal && hasServing ? totalWeight / servingWeight : null;
-  const totalProtein = servings !== null && hasProtein ? servings * servingProtein : null;
-
-  if (servings !== null) {
-    if (hasPrice) {
-      const pricePerServing = Math.round(priceWon / servings);
-      perServVal.textContent = `${pricePerServing.toLocaleString('ko-KR')}원 / 회`;
-    } else {
-      perServVal.textContent = `총 ${servings.toFixed(1)}회`;
-    }
-    perServHint.textContent = totalProtein !== null
-      ? `총 ${servings.toFixed(1)}회 제공 · 총 단백질 ${totalProtein.toFixed(1)}g`
-      : `총 ${servings.toFixed(1)}회 제공 (1회 단백질을 입력하면 총 단백질 산출)`;
+  if (snap.servings !== null) {
+    perServVal.textContent = snap.pricePerServing !== null
+      ? `${snap.pricePerServing.toLocaleString('ko-KR')}원 / 회`
+      : `총 ${snap.servings.toFixed(1)}회`;
+    perServHint.textContent = snap.totalProtein !== null
+      ? `총 ${snap.servings.toFixed(1)}회 제공 · 총 단백질 ${snap.totalProtein.toFixed(1)}g`
+      : `총 ${snap.servings.toFixed(1)}회 제공 (1회 단백질을 입력하면 총 단백질 산출)`;
   } else {
     perServVal.textContent = '-';
     perServHint.textContent = '총 제공 횟수와 총 단백질량이 표시됩니다.';
   }
 
-  // 2. 단백질 1g당 단가 & 단백질 20g 섭취 비용
-  if (hasPrice && totalProtein !== null && totalProtein > 0) {
-    const pricePerG = priceWon / totalProtein;
-    const cost20g = Math.round(pricePerG * 20);
-    perGVal.textContent = `${Math.round(pricePerG).toLocaleString('ko-KR')}원 / g`;
-    perGHint.textContent = `단백질 20g 섭취 비용 약 ${cost20g.toLocaleString('ko-KR')}원`;
+  if (snap.pricePerG !== null) {
+    perGVal.textContent = `${Math.round(snap.pricePerG).toLocaleString('ko-KR')}원 / g`;
+    perGHint.textContent = `단백질 20g 섭취 비용 약 ${snap.cost20g.toLocaleString('ko-KR')}원`;
   } else {
     perGVal.textContent = '-';
     perGHint.textContent = '가격·중량·단백질 입력 후 계산하기를 누르세요.';
   }
 
-  // 3. 단백질 밀도 (g: 함량비 %, ml: 100ml당 단백질 g)
-  if (hasServing && hasProtein) {
-    const per100 = (servingProtein / servingWeight) * 100;
-    if (unit === 'ml') {
-      densityVal.textContent = `${per100.toFixed(1)}g / 100ml`;
-      if (per100 >= 8) {
-        densityHint.textContent = '고단백 RTD 음료 수준 (100ml당 8g 이상)';
-      } else if (per100 >= 5) {
-        densityHint.textContent = '중함량 단백질 음료·두유 수준 (100ml당 5~7.9g)';
-      } else {
-        densityHint.textContent = '저함량·일반 음료 수준 (100ml당 5g 미만)';
-      }
-    } else {
-      densityVal.textContent = `${per100.toFixed(1)}%`;
-      if (per100 > 100) {
-        densityHint.textContent = '단백질(g)이 1회 중량(g)보다 큽니다.';
-      } else if (per100 >= 70) {
-        densityHint.textContent = '고순도 보충제(파우더) 수준 (70% 이상)';
-      } else if (per100 >= 50) {
-        densityHint.textContent = '중순도 혼합형·쉐이크 수준 (50~69%)';
-      } else {
-        densityHint.textContent = '간식·바·일반 식품 수준 (50% 미만)';
-      }
-    }
-  } else {
-    densityVal.textContent = '-';
-    densityHint.textContent = '1회 제공 중량과 단백질을 입력하세요.';
-  }
+  densityVal.textContent = snap.densityText;
+  densityHint.textContent = snap.densityHint;
 
   if (showFeedback) {
-    if (!hasTotal && !hasServing && !hasProtein && !hasPrice) {
-      showToast('계산할 수치를 먼저 입력해주세요.');
-    } else {
-      showToast('단백질 계산이 완료되었습니다.');
-    }
+    showToast(snap.hasAnyInput ? '단백질 계산이 완료되었습니다.' : '계산할 수치를 먼저 입력해주세요.');
   }
 }
 
@@ -2561,11 +2633,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-if (
-  'serviceWorker' in navigator &&
-  (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-) {
+if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    navigator.serviceWorker.getRegistrations()
+      .then(regs => regs.forEach(reg => reg.unregister()))
+      .catch(() => {});
   });
 }
