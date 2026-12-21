@@ -55,8 +55,8 @@
       </div>
       <div class="flex items-center gap-2 flex-wrap self-start sm:self-center">
         <div class="inline-flex bg-slate-100 p-1 rounded-xl" role="tablist" aria-label="분석 모드 전환">
-          <button type="button" id="modeTabSingle" data-app-mode="single" role="tab" aria-selected="true" class="px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">단일 판독</button>
-          <button type="button" id="modeTabCompare" data-app-mode="compare" role="tab" aria-selected="false" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">A vs B 비교</button>
+          <button type="button" id="modeTabSingle" data-app-mode="single" role="tab" aria-selected="true" aria-controls="singleInputSection singleResultsSection highlightSection" class="px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">단일 판독</button>
+          <button type="button" id="modeTabCompare" data-app-mode="compare" role="tab" aria-selected="false" aria-controls="compareSection" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">A vs B 비교</button>
         </div>
         <button type="button" id="scrollToRefBtn" class="text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition">
           전체 분류 기준표 보기
@@ -82,7 +82,16 @@
             class="w-56 sm:w-64 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 px-2.5 py-1 text-xs text-slate-800 placeholder:text-slate-400 transition"
           />
         </div>
-        <span class="text-xs text-slate-400">입력 시 실시간 자동 판독 · 알레르기/제조시설 문구 자동 절단</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs text-slate-400">실시간 자동 판독 · 이미지 Ctrl+V 붙여넣기 지원</span>
+          <input type="file" id="ocrFileInput" accept="image/*" class="hidden" aria-label="성분표 이미지 업로드" />
+          <button type="button" id="ocrUploadBtn" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">사진에서 추출</button>
+        </div>
+      </div>
+
+      <div id="ocrStatusBox" role="status" aria-live="polite" class="hidden rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs text-indigo-900 flex items-center justify-between gap-3">
+        <span id="ocrStatusText">이미지에서 원재료명을 추출하는 중입니다...</span>
+        <span id="ocrProgressBadge" class="font-bold tabular-nums shrink-0">0%</span>
       </div>
 
       <textarea
@@ -98,6 +107,7 @@
           <button type="button" id="clearInputBtn" class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 px-3 py-2 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition">초기화</button>
           <button type="button" id="copyShareLinkBtn" class="text-xs sm:text-sm font-semibold text-indigo-700 hover:text-indigo-900 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 transition">링크 공유</button>
           <button type="button" id="copySummaryBtn" class="text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition">결과 복사</button>
+          <button type="button" id="saveCardPngBtn" class="text-xs sm:text-sm font-semibold text-emerald-700 hover:text-emerald-900 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 transition">카드 저장</button>
           <button type="button" id="runAnalysisBtn" class="text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-xl transition">기록 저장</button>
         </div>
       </div>
@@ -112,11 +122,11 @@
       </div>
 
       <!-- Truncated Allergy Notice Indicator -->
-      <div id="truncatedNoticeBox" class="hidden text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5"></div>
+      <div id="truncatedNoticeBox" role="status" aria-live="polite" class="hidden text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5"></div>
     </section>
 
     <!-- A vs B Comparison Section (Hidden by default) -->
-    <section id="compareSection" class="hidden space-y-5">
+    <section id="compareSection" role="tabpanel" aria-labelledby="modeTabCompare" class="hidden space-y-5">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -140,6 +150,21 @@
               <input type="text" id="compareNameA" value="제품 A" maxlength="30" aria-label="제품 A 이름" class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none" />
             </div>
             <textarea id="compareInputA" rows="4" placeholder="제품 A의 원재료명을 붙여넣으세요." class="w-full rounded-xl border border-slate-300 bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 resize-y leading-relaxed"></textarea>
+            <div class="pt-2 border-t border-slate-200/70 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-500">가성비·밀도 비교 <span class="font-normal text-slate-400">(선택)</span></div>
+              <div class="calc-inputs-grid">
+                <input type="text" inputmode="numeric" id="comparePriceA" placeholder="가격(원)" aria-label="제품 A 가격" autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+                <div class="flex gap-1 min-w-0">
+                  <input type="text" inputmode="decimal" id="compareTotalA" placeholder="총 중량" aria-label="제품 A 총 중량" autocomplete="off" class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+                  <select id="compareUnitA" aria-label="제품 A 중량 단위" class="rounded-lg border border-slate-300 bg-white px-1 py-1.5 text-[11px] font-bold text-slate-700 focus:border-slate-900 focus:outline-none shrink-0">
+                    <option value="g" selected>g</option>
+                    <option value="ml">ml</option>
+                  </select>
+                </div>
+                <input type="text" inputmode="decimal" id="compareServingA" placeholder="1회 중량" aria-label="제품 A 1회 제공 중량" autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+                <input type="text" inputmode="decimal" id="compareProteinA" placeholder="1회 단백(g)" aria-label="제품 A 1회 제공 단백질" autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+              </div>
+            </div>
           </div>
 
           <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5">
@@ -148,6 +173,21 @@
               <input type="text" id="compareNameB" value="제품 B" maxlength="30" aria-label="제품 B 이름" class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none" />
             </div>
             <textarea id="compareInputB" rows="4" placeholder="제품 B의 원재료명을 붙여넣으세요." class="w-full rounded-xl border border-slate-300 bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 resize-y leading-relaxed"></textarea>
+            <div class="pt-2 border-t border-slate-200/70 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-500">가성비·밀도 비교 <span class="font-normal text-slate-400">(선택)</span></div>
+              <div class="calc-inputs-grid">
+                <input type="text" inputmode="numeric" id="comparePriceB" placeholder="가격(원)" aria-label="제품 B 가격" autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+                <div class="flex gap-1 min-w-0">
+                  <input type="text" inputmode="decimal" id="compareTotalB" placeholder="총 중량" aria-label="제품 B 총 중량" autocomplete="off" class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+                  <select id="compareUnitB" aria-label="제품 B 중량 단위" class="rounded-lg border border-slate-300 bg-white px-1 py-1.5 text-[11px] font-bold text-slate-700 focus:border-slate-900 focus:outline-none shrink-0">
+                    <option value="g" selected>g</option>
+                    <option value="ml">ml</option>
+                  </select>
+                </div>
+                <input type="text" inputmode="decimal" id="compareServingB" placeholder="1회 중량" aria-label="제품 B 1회 제공 중량" autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+                <input type="text" inputmode="decimal" id="compareProteinB" placeholder="1회 단백(g)" aria-label="제품 B 1회 제공 단백질" autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white focus:border-slate-900 focus:outline-none px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -423,7 +463,7 @@
           </label>
         </div>
 
-        <div id="calcWarningBox" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"></div>
+        <div id="calcWarningBox" role="status" aria-live="polite" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"></div>
 
         <div id="nutritionCalcResults" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
@@ -476,7 +516,6 @@
     단백질 · 당류 원재료명 정밀 판독기 · 식약처 원재료명 표시기준 및 근합성 효율 문헌 기반 분석 도구
   </footer>
 
-  <script src="./data.js"></script>
-  <script src="./script.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

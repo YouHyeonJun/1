@@ -33,7 +33,8 @@ jobs:
         run: |
           mkdir -p dist
           npx --yes tailwindcss@3 -c ./tailwind.config.js -i ./tailwind.input.css -o ./dist/tailwind.css --minify
-          cp index.html style.css data.js script.js manifest.json favicon.svg icon-192.png icon-512.png og-image.png dist/
+          cp index.html style.css manifest.json favicon.svg icon-192.png icon-512.png og-image.png dist/
+          cp -r js dist/
           node - << 'EOF'
           const fs = require('fs');
           let html = fs.readFileSync('dist/index.html', 'utf8');

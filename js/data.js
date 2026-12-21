@@ -1,7 +1,7 @@
 /* =========================================================================
    0. 엔진 설정값 · 샘플 프리셋 · 기준 사전 정의 (SSOT)
 ========================================================================= */
-const ANALYSIS_CONFIG = {
+export const ANALYSIS_CONFIG = {
   DECAY_RATE: 0.2,
   TOP_BLOCK_LIMIT: 3,
   BUDGET_PERCENT: 100,
@@ -31,7 +31,7 @@ const ANALYSIS_CONFIG = {
   INPUT_DEBOUNCE_MS: 180
 };
 
-const TRUNCATION_PATTERNS = [
+export const TRUNCATION_PATTERNS = [
   /※/g,
   /(?:\/|\||•|\n)\s*[^,\n]*(?:함유|포함)/g,
   /알레르기/g,
@@ -40,7 +40,7 @@ const TRUNCATION_PATTERNS = [
   /(?:^|[\s,/|•])\S*\s*함유(?=$|[\s.,/|•])/g
 ];
 
-const NON_PROTEIN_META_CONFIG = {
+export const NON_PROTEIN_META_CONFIG = {
   emulsifiers: ['대두레시틴', '해바라기레시틴', '레시틴', '유화제', 'Lecithin'],
   originGeneral: ['국산', '외국산', '수입산', '국내산', '유럽산'],
   originCountries: [
@@ -49,7 +49,7 @@ const NON_PROTEIN_META_CONFIG = {
   ],
   allergenTags: ['우유', '대두']
 };
-const SAMPLE_PRESETS = [
+export const SAMPLE_PRESETS = [
   {
     id: 1,
     label: '샘플 1 (블랜드 내부 % 정규화)',
@@ -73,46 +73,61 @@ const SAMPLE_PRESETS = [
   }
 ];
 
-const SUGAR_MASK_KEYWORDS = [
+export const SUGAR_MASK_KEYWORDS = [
   '저항성전분', '저항성옥수수전분', '저항성타피오카전분', '저항성감자전분',
   '저항성밀전분', '저항성쌀전분', 'Resistant Starch'
 ];
 
-const SUGAR_MASK_PATTERNS = [
+export const SUGAR_MASK_PATTERNS = [
   /저항성\s*[가-힣A-Za-z0-9-]*전분/gi,
   /(?<![A-Za-z])Resistant\s+[A-Za-z\s-]*Starch(?![A-Za-z])/gi
 ];
 
-const PROTEIN_MASK_KEYWORDS = [
+export const PROTEIN_MASK_KEYWORDS = [
   '카제인나트륨', '탈지분유', '전지분유'
 ];
 
-const PROTEIN_MASK_PATTERNS = [
+export const PROTEIN_MASK_PATTERNS = [
   /(?:L[-\s]?)?글루타민산(?:나트륨|칼륨|칼슘)?/gi
 ];
 
-const SUGAR_TIER_META = {
+export const SUGAR_TIER_META = {
   1: {
     label: '1그룹 · 당류 미표시 · 혈당 영향',
+    shortLabel: '1그룹 · 숨은 혈당 주의',
+    summaryLabel: '1그룹(당류 미표시·혈당 영향)',
     refTextCls: 'text-rose-700',
+    badgeCls: 'bg-rose-100 text-rose-800',
+    tableRowCls: 'text-rose-800 bg-rose-50/40',
     highlightCls: 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-semibold mx-0.5',
+    cardPalette: { fg: '#9F1239', bg: '#FFF1F2', border: '#FECDD3' },
     desc: "영양성분표 '당류(g)'에 집계되지 않아 저당·당류 0g 제품에 숨어 있을 수 있지만, 실제로 혈당을 올리거나 탄수화물로 흡수되는 다당류·당알코올·올리고당"
   },
   2: {
     label: '2그룹 · 당류 표시',
+    shortLabel: '2그룹 · 당류 표시',
+    summaryLabel: '2그룹(당류 표시)',
     refTextCls: 'text-orange-700',
+    badgeCls: 'bg-orange-100 text-orange-800',
+    tableRowCls: 'text-orange-800 bg-orange-50/40',
     highlightCls: 'px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200 font-semibold mx-0.5',
+    cardPalette: { fg: '#9A3412', bg: '#FFF7ED', border: '#FED7AA' },
     desc: "식약처 영양성분표 '당류(g)'에 직접 표기되는 단당류·이당류 및 시럽·과즙류 (혈당지수(GI)가 높아 앞순위 배합 시 주의)"
   },
   3: {
     label: '3그룹 · 대체감미료',
+    shortLabel: '3그룹 · 대체감미료',
+    summaryLabel: '3그룹(대체감미료)',
     refTextCls: 'text-emerald-700',
+    badgeCls: 'bg-emerald-100 text-emerald-800',
+    tableRowCls: 'text-emerald-800 bg-emerald-50/40',
     highlightCls: 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold mx-0.5',
+    cardPalette: { fg: '#065F46', bg: '#ECFDF5', border: '#A7F3D0' },
     desc: '혈당 및 인슐린 반응에 거의 영향을 주지 않는 저칼로리·무칼로리 대체감미료'
   }
 };
 
-const PROTEIN_RANK_META = {
+export const PROTEIN_RANK_META = {
   1: {
     group: '유청단백 (Whey)',
     note: 'DIAAS 1.09 내외 · 류신 밀도 최고 · 흡수 속도 우수'
@@ -151,7 +166,7 @@ const PROTEIN_RANK_META = {
   }
 };
 
-const SUGAR_DB = [
+export const SUGAR_DB = [
   // Tier 1: 당류 미표시 · 혈당 영향 (다당류·전분·당알코올·올리고당)
   {"tier": 1, "name": "말토덱스트린", "aliases": ["말토덱스트린", "말토덱스트린분말", "Maltodextrin"], "highGlycemic": true, "parsingNote": "혈당 주의 배지 표시 / '난소화성말토덱스트린' 우선 제외 필수"},
   {"tier": 1, "name": "덱스트린", "aliases": ["덱스트린", "백색덱스트린", "황색덱스트린", "Dextrin"], "highGlycemic": true, "parsingNote": "혈당 주의 배지 표시 / '난소화성말토덱스트린', '말토덱스트린', '사이클로덱스트린' 제외 필수"},
@@ -220,7 +235,7 @@ const SUGAR_DB = [
   {"tier": 3, "name": "난소화성말토덱스트린", "aliases": ["난소화성말토덱스트린", "화이바솔", "Indigestible Maltodextrin", "Resistant Maltodextrin"], "highGlycemic": false, "parsingNote": "수용성 식이섬유 / '말토덱스트린', '덱스트린'보다 최우선 매칭 필수"}
 ];
 
-const PROTEIN_DB = [
+export const PROTEIN_DB = [
   // 1위: 유청단백
   { rank: 1, canonical: '분리유청단백', aliases: ['분리유청단백분말', '분리유청단백질', '분리유청단백', 'Whey Protein Isolate', 'WPI90', 'WPI-90', 'WPI85', 'WPI'] },
   { rank: 1, canonical: '가수분해유청단백', aliases: ['가수분해유청단백분말', '가수분해유청단백', 'Whey Protein Hydrolysate', 'Hydrolyzed Whey Protein', 'WPH80', 'WPH-80', 'WPH'] },
@@ -269,3 +284,81 @@ const PROTEIN_DB = [
   { rank: 9, canonical: 'L-알라닌', aliases: ['L-알라닌', '알라닌'], regex: /\b(?:L[-\s]?)?Alanine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' },
   { rank: 9, canonical: 'L-아르기닌', aliases: ['L-아르기닌', '아르기닌'], regex: /\b(?:L[-\s]?)?Arginine\b/i, subType: '9B', uiTag: '9B 유리아미노산·스파이킹 주의' }
 ];
+
+export const UI_CONFIG = {
+  MEMO_MAX_LENGTH: 40,
+  SHARE_URL_WARN_LENGTH: 2000,
+  TOP_PROTEIN_DISPLAY_LIMIT: 3,
+  HISTORY_LABEL_PREVIEW_LEN: 20,
+  CARD_FILENAME_MAX_LEN: 30,
+  COMPARE_RANK_TIE_THRESHOLD: 0.05,
+  COMPARE_PRICE_TIE_PCT: 1
+};
+
+export const HISTORY_CONFIG = {
+  STORAGE_KEY: 'ingredient_analyzer_history_v1',
+  MAX_ITEMS: 8
+};
+
+export const OCR_CONFIG = {
+  scriptUrl: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+  lang: 'kor+eng',
+  minFileBytes: 1,
+  autoHideMs: 4000
+};
+
+// OCR 추출 텍스트에서 실제 원재료명 시작 헤더를 탐색 (가장 구체적인 패턴 우선)
+export const OCR_INGREDIENT_START_PATTERNS = [
+  // 한국어: 원재료명 및 함량 / 원재료 및 함량 / 원재료명·원산지 등
+  /(?:[\[(]\s*)?원\s*재\s*료\s*명\s*(?:및|\/|·|,|\+)\s*(?:함\s*량|원\s*산\s*지)(?:\s*[\])])?\s*[:：\-–—|·]?\s*/i,
+  /(?:[\[(]\s*)?원\s*재\s*료\s*(?:및|\/|·|,|\+)\s*(?:함\s*량|원\s*산\s*지)(?:\s*[\])])?\s*[:：\-–—|·]?\s*/i,
+  /(?:[\[(]\s*)?원\s*재\s*료\s*명(?:\s*[\])])?\s*[:：\-–—|·]?\s*/i,
+  /(?:[\[(]\s*)?원\s*재\s*료(?:\s*[\])])?\s*[:：\-–—|·]\s*/i,
+  // 영어: Other Ingredients / Ingredients List / Ingredients
+  /(?<![A-Za-z])(?:other\s+)?ingredients?(?:\s+list)?\s*[:：\-–—|·]?\s*/i
+];
+
+// OCR 추출 텍스트에서 원재료명 이후 별도 라벨 섹션(줄바꿈 또는 표 구분자 '|') 절단 대상
+const OCR_TRAILING_SECTION_HEAD_KO =
+  '(?:영\\s*양\\s*(?:정\\s*보|성\\s*분)|보\\s*관\\s*(?:방\\s*법|상\\s*주\\s*의)|유\\s*통\\s*기\\s*한|소\\s*비\\s*기\\s*한|제\\s*조\\s*(?:원|사|업\\s*소)|판\\s*매\\s*원|유\\s*통\\s*전\\s*문\\s*판\\s*매\\s*원|수\\s*입\\s*원|반\\s*품\\s*(?:및|\\/)\\s*교\\s*환|고\\s*객\\s*(?:상\\s*담|센\\s*터)|주\\s*의\\s*사\\s*항|섭\\s*취\\s*(?:방\\s*법|시\\s*주\\s*의)|품\\s*목\\s*(?:보\\s*고|제\\s*조)\\s*번\\s*호|포\\s*장\\s*재\\s*질|내\\s*용\\s*량|제\\s*품\\s*명|식\\s*품\\s*(?:의\\s*)?유\\s*형)';
+
+const OCR_TRAILING_SECTION_HEAD_EN =
+  '(?:nutrition\\s+(?:facts|information)|allergen(?:\\s+(?:warning|info(?:rmation)?|statement))?|contains|directions|suggested\\s+use|how\\s+to\\s+use|storage|keep\\s+out\\s+of\\s+reach|distributed\\s+by|manufactured\\s+(?:by|for|in)|produced\\s+(?:by|in)|made\\s+in|marketed\\s+by|best\\s+before|expiry|exp\\.?\\s*date|warnings?|caution)';
+
+export const OCR_TRAILING_SECTION_PATTERNS = [
+  new RegExp(`^\\s*${OCR_TRAILING_SECTION_HEAD_KO}(?:\\s*[:：\\-–—|]|\\s+|$)`, 'im'),
+  new RegExp(`^\\s*${OCR_TRAILING_SECTION_HEAD_EN}(?:\\s*[:：\\-–—|]|\\s+|$)`, 'im')
+];
+
+export const OCR_INLINE_TRAILING_SECTION_PATTERNS = [
+  new RegExp(`\\s*[|｜]\\s*${OCR_TRAILING_SECTION_HEAD_KO}(?:\\s*[:：\\-–—|]|\\s+|$)`, 'i'),
+  new RegExp(`\\s*[|｜]\\s*${OCR_TRAILING_SECTION_HEAD_EN}(?:\\s*[:：\\-–—|]|\\s+|$)`, 'i')
+];
+
+export const OCR_SECONDARY_INGREDIENTS_PATTERN = /\n?\s*other\s+ingredients?\s*[:：\-–—|·]?\s*/gi;
+
+export const SUMMARY_CARD_THEME = {
+  width: 1080,
+  pad: 52,
+  bg: '#F8FAFC',
+  cardBg: '#FFFFFF',
+  border: '#E2E8F0',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#94A3B8',
+  panelBg: '#F8FAFC',
+  accentBar: ['#E11D48', '#F59E0B', '#059669'],
+  fontFamily: "'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif",
+  verdictPalette: {
+    '추천': { bg: '#059669', fg: '#FFFFFF', soft: '#ECFDF5', border: '#A7F3D0' },
+    '추천_주의': { bg: '#D97706', fg: '#FFFFFF', soft: '#FFFBEB', border: '#FDE68A' },
+    '무난': { bg: '#D97706', fg: '#FFFFFF', soft: '#FFFBEB', border: '#FDE68A' },
+    '고려': { bg: '#E11D48', fg: '#FFFFFF', soft: '#FFF1F2', border: '#FECDD3' },
+    '미검출': { bg: '#64748B', fg: '#FFFFFF', soft: '#F1F5F9', border: '#CBD5E1' }
+  },
+  sugarPalette: {
+    1: { label: SUGAR_TIER_META[1].shortLabel, ...SUGAR_TIER_META[1].cardPalette },
+    2: { label: SUGAR_TIER_META[2].shortLabel, ...SUGAR_TIER_META[2].cardPalette },
+    3: { label: SUGAR_TIER_META[3].shortLabel, ...SUGAR_TIER_META[3].cardPalette }
+  }
+};
