@@ -1,3 +1,4 @@
+import { ANALYSIS_CONFIG } from '../data.js';
 import { appState } from '../state.js';
 import { readNumericInputById, showToast } from '../utils/dom.js';
 
@@ -73,6 +74,104 @@ export function computeProteinCalcSnapshot({ priceWon, totalWeight, unit, servin
     densityText,
     densityHint
   };
+}
+
+/**
+ * 1그룹 다당류·전분류 검출 시 영양성분표 기반 '숨은 혈당 탄수화물(g)' 추정 (순수 함수)
+ */
+export function computeHiddenCarbMetrics({ totalCarb, dietaryFiber, sugar }) {
+  const hasCarb = Number.isFinite(totalCarb) && totalCarb >= 0;
+  const fiber = Number.isFinite(dietaryFiber) && dietaryFiber >= 0 ? dietaryFiber : 0;
+  const sug = Number.isFinite(sugar) && sugar >= 0 ? sugar : 0;
+
+  if (!hasCarb) {
+    return {
+      hasValue: false,
+      hiddenCarb: null,
+      isInvalidSum: false,
+      level: 'idle',
+      badgeText: '',
+      badgeCls: '',
+      desc: '1회 제공량 기준 수치를 입력하면 자동 계산됩니다.'
+    };
+  }
+
+  const rawDiff = totalCarb - fiber - sug;
+  const isInvalidSum = rawDiff < -0.05;
+  const hiddenCarb = Math.max(0, Number(rawDiff.toFixed(1)));
+  const { LOW_MAX, HIGH_MIN } = ANALYSIS_CONFIG.HIDDEN_CARB_THRESHOLDS;
+
+  if (isInvalidSum) {
+    return {
+      hasValue: true,
+      hiddenCarb: 0,
+      isInvalidSum: true,
+      level: 'warn',
+      badgeText: '수치 확인 필요',
+      badgeCls: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-transparent dark:border-amber-500/70 dark:text-amber-300',
+      desc: '식이섬유 + 당류 합계가 총 탄수화물보다 큽니다. 영양성분표 수치를 다시 확인하세요.'
+    };
+  }
+
+  if (hiddenCarb >= HIGH_MIN) {
+    return {
+      hasValue: true,
+      hiddenCarb,
+      isInvalidSum: false,
+      level: 'high',
+      badgeText: '비중 높음 · 원재료 확인',
+      badgeCls: 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-transparent dark:border-rose-500/70 dark:text-rose-300',
+      desc: `1회당 약 ${hiddenCarb.toFixed(1)}g의 기타 탄수화물이 추정됩니다. 곡물·전분이나 대체감미료(알룰로스·에리스리톨 등)가 없다면 말토덱스트린·덱스트린 등의 혈당 영향을 함께 고려해 보세요.`
+    };
+  }
+
+  if (hiddenCarb >= LOW_MAX) {
+    return {
+      hasValue: true,
+      hiddenCarb,
+      isInvalidSum: false,
+      level: 'mid',
+      badgeText: '보통 · 배합 확인',
+      badgeCls: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-transparent dark:border-amber-500/70 dark:text-amber-300',
+      desc: `1회당 약 ${hiddenCarb.toFixed(1)}g 수준입니다. 곡물·전분·대체감미료 포함 여부와 원재료 순서를 함께 고려해 보세요.`
+    };
+  }
+
+  return {
+    hasValue: true,
+    hiddenCarb,
+    isInvalidSum: false,
+    level: 'low',
+    badgeText: '소량 · 부형제 가능성',
+    badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-transparent dark:border-emerald-500/70 dark:text-emerald-300',
+    desc: `1회당 ${hiddenCarb.toFixed(1)}g으로 비교적 소량입니다. 향료·비타민 분말화용 미량 부형제일 가능성도 함께 고려해 볼 수 있습니다.`
+  };
+}
+
+export function updateHiddenCarbCalculator() {
+  const valEl = document.getElementById('hcResultValue');
+  const badgeEl = document.getElementById('hcResultBadge');
+  const descEl = document.getElementById('hcResultDesc');
+  if (!valEl || !badgeEl || !descEl) return;
+
+  const res = computeHiddenCarbMetrics({
+    totalCarb: readNumericInputById('hcTotalCarb'),
+    dietaryFiber: readNumericInputById('hcDietaryFiber'),
+    sugar: readNumericInputById('hcSugar')
+  });
+
+  if (!res.hasValue) {
+    valEl.textContent = '-';
+    badgeEl.className = 'hidden text-[10px] font-bold px-1.5 py-0.5 rounded border';
+    badgeEl.textContent = '';
+    descEl.textContent = res.desc;
+    return;
+  }
+
+  valEl.textContent = `${res.hiddenCarb.toFixed(1)}g`;
+  badgeEl.className = `text-[10px] font-bold px-1.5 py-0.5 rounded border ${res.badgeCls}`;
+  badgeEl.textContent = res.badgeText;
+  descEl.textContent = res.desc;
 }
 
 export function updateNutritionCalculator(showFeedback = false) {
@@ -164,4 +263,148 @@ export function initCalculatorEvents() {
       updateNutritionCalculator(false);
     });
   }
+
+  ['hcTotalCarb', 'hcDietaryFiber', 'hcSugar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', updateHiddenCarbCalculator);
+  });
+
+  const hcResetBtn = document.getElementById('hcResetBtn');
+  if (hcResetBtn) {
+    hcResetBtn.addEventListener('click', () => {
+      ['hcTotalCarb', 'hcDietaryFiber', 'hcSugar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      updateHiddenCarbCalculator();
+    });
+  }
+}
+
+export function clearHiddenCarbInputs() {
+  ['hcTotalCarb', 'hcDietaryFiber', 'hcSugar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  updateHiddenCarbCalculator();
+}
+
+/**
+ * 파싱된 영양정보 수치를 단백질 계산기·숨은 탄수화물 계산기에 안전하게 자동 입력
+ * - 기존 가격(#calcPriceWon)은 보존
+ * - 이전 제품 수치가 섞이지 않도록 해당 계산기 내 미검출 항목은 깔끔하게 비움
+ */
+export function applyParsedNutritionToCalculators(facts) {
+  if (!facts || !facts.hasAny) {
+    return { appliedCount: 0, labels: [], servingBasis: null };
+  }
+
+  const labels = [];
+  const hasProteinCalcData =
+    facts.totalWeight !== null ||
+    facts.servingWeight !== null ||
+    facts.protein !== null;
+  const hasHiddenCarbData =
+    facts.totalCarb !== null ||
+    facts.dietaryFiber !== null ||
+    facts.sugar !== null;
+
+  const setOrClear = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el) return false;
+    if (val === null || val === undefined) {
+      el.value = '';
+      return false;
+    }
+    el.value = String(val);
+    return true;
+  };
+
+  if (hasProteinCalcData) {
+    if (facts.unit === 'g' || facts.unit === 'ml') {
+      const unitSel = document.getElementById('calcWeightUnit');
+      if (unitSel) unitSel.value = facts.unit;
+    }
+    if (setOrClear('calcTotalWeight', facts.totalWeight)) {
+      labels.push('총중량');
+    }
+    if (setOrClear('calcServingWeight', facts.servingWeight)) {
+      const per100Label = facts.unit === 'ml' ? '100ml 기준량' : '100g 기준량';
+      labels.push(facts.servingBasis === 'per100' ? per100Label : '1회 중량');
+    }
+    if (setOrClear('calcServingProtein', facts.protein)) {
+      labels.push('단백질');
+    }
+    updateNutritionCalculator(false);
+  }
+
+  if (hasHiddenCarbData) {
+    if (setOrClear('hcTotalCarb', facts.totalCarb)) {
+      labels.push('탄수화물');
+    }
+    if (setOrClear('hcDietaryFiber', facts.dietaryFiber)) {
+      labels.push('식이섬유');
+    }
+    if (setOrClear('hcSugar', facts.sugar)) {
+      labels.push('당류');
+    }
+    const detailsEl = document.getElementById('hiddenCarbCalcDetails');
+    if (detailsEl) detailsEl.open = true;
+    updateHiddenCarbCalculator();
+  }
+
+  return {
+    appliedCount: labels.length,
+    labels,
+    servingBasis: facts.servingBasis
+  };
+}
+
+export function readCalculatorFormSnapshot() {
+  const val = id => String(document.getElementById(id)?.value || '').trim();
+  const unit = document.getElementById('calcWeightUnit')?.value === 'ml' ? 'ml' : 'g';
+  const calc = {
+    priceWon: val('calcPriceWon'),
+    totalWeight: val('calcTotalWeight'),
+    unit,
+    servingWeight: val('calcServingWeight'),
+    servingProtein: val('calcServingProtein')
+  };
+  const hiddenCarb = {
+    totalCarb: val('hcTotalCarb'),
+    dietaryFiber: val('hcDietaryFiber'),
+    sugar: val('hcSugar')
+  };
+  const hasCalc = Boolean(calc.priceWon || calc.totalWeight || calc.servingWeight || calc.servingProtein);
+  const hasHiddenCarb = Boolean(hiddenCarb.totalCarb || hiddenCarb.dietaryFiber || hiddenCarb.sugar);
+  return {
+    calc: hasCalc ? calc : null,
+    hiddenCarb: hasHiddenCarb ? hiddenCarb : null
+  };
+}
+
+export function restoreCalculatorFormSnapshot(snapshot) {
+  const calc = snapshot && snapshot.calc ? snapshot.calc : null;
+  const hc = snapshot && snapshot.hiddenCarb ? snapshot.hiddenCarb : null;
+
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v !== null && v !== undefined ? String(v) : '';
+  };
+
+  setVal('calcPriceWon', calc ? calc.priceWon : '');
+  setVal('calcTotalWeight', calc ? calc.totalWeight : '');
+  const unitSel = document.getElementById('calcWeightUnit');
+  if (unitSel) unitSel.value = calc && calc.unit === 'ml' ? 'ml' : 'g';
+  setVal('calcServingWeight', calc ? calc.servingWeight : '');
+  setVal('calcServingProtein', calc ? calc.servingProtein : '');
+  updateNutritionCalculator(false);
+
+  setVal('hcTotalCarb', hc ? hc.totalCarb : '');
+  setVal('hcDietaryFiber', hc ? hc.dietaryFiber : '');
+  setVal('hcSugar', hc ? hc.sugar : '');
+  const hasHc = Boolean(hc && (hc.totalCarb || hc.dietaryFiber || hc.sugar));
+  const detailsEl = document.getElementById('hiddenCarbCalcDetails');
+  if (detailsEl && hasHc) detailsEl.open = true;
+  updateHiddenCarbCalculator();
 }

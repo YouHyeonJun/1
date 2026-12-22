@@ -83,10 +83,10 @@ function buildProteinRefTabHtml() {
     .map(
       r => `
       <tr class="border-b border-slate-200/80 last:border-b-0">
-        <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">${r.rank}위</td>
-        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">${escapeHTML(r.group)}</td>
-        <td class="py-2.5 px-3 text-slate-700">${escapeHTML(r.items)}</td>
-        <td class="py-2.5 px-3 text-slate-500">${escapeHTML(r.note)}</td>
+        <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap dark:text-slate-100">${r.rank}위</td>
+        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap dark:text-slate-100">${escapeHTML(r.group)}</td>
+        <td class="py-2.5 px-3 text-slate-700 dark:text-slate-200">${escapeHTML(r.items)}</td>
+        <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400">${escapeHTML(r.note)}</td>
       </tr>`
     )
     .join('');
@@ -94,18 +94,18 @@ function buildProteinRefTabHtml() {
   const proteinCardsHtml = proteinRows
     .map(
       r => `
-      <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
-        <div class="flex items-center gap-2 flex-wrap pb-2 border-b border-slate-100">
+      <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+        <div class="flex items-center gap-2 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800">
           <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-extrabold">${r.rank}위</span>
-          <span class="font-bold text-slate-900 text-sm">${escapeHTML(r.group)}</span>
+          <span class="font-bold text-slate-900 text-sm dark:text-slate-100">${escapeHTML(r.group)}</span>
         </div>
         <div class="space-y-1">
-          <div class="text-[11px] font-bold text-slate-400">대표 원재료명</div>
-          <p class="text-slate-700 leading-relaxed break-keep">${escapeHTML(r.items)}</p>
+          <div class="text-[11px] font-bold text-slate-400 dark:text-slate-500">대표 원재료명</div>
+          <p class="text-slate-700 leading-relaxed break-keep dark:text-slate-200">${escapeHTML(r.items)}</p>
         </div>
         <div class="space-y-1 pt-1">
-          <div class="text-[11px] font-bold text-slate-400">영양·생리학적 평가 기준</div>
-          <p class="text-slate-500 leading-relaxed break-keep">${escapeHTML(r.note)}</p>
+          <div class="text-[11px] font-bold text-slate-400 dark:text-slate-500">영양·생리학적 평가 기준</div>
+          <p class="text-slate-500 leading-relaxed break-keep dark:text-slate-400">${escapeHTML(r.note)}</p>
         </div>
       </div>`
     )
@@ -114,23 +114,23 @@ function buildProteinRefTabHtml() {
   return `
     <div class="space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
-          <div class="font-extrabold text-emerald-900 text-sm">추천 · 가중 평균 ${recMaxStr}위 이하</div>
-          <p class="text-emerald-800 mt-1 leading-relaxed">1~3위 완전 단백질 위주 배합. 대두(4위) 주원료 제품은 유청 등이 최소 20% 이상 확실히 뒷받침될 때만 진입합니다.</p>
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-transparent p-3.5 dark:border-emerald-500/70">
+          <div class="font-extrabold text-emerald-900 text-sm dark:text-emerald-300">추천 · 가중 평균 ${recMaxStr}위 이하</div>
+          <p class="text-emerald-800 mt-1 leading-relaxed dark:text-emerald-300">1~3위 완전 단백질 위주 배합. 대두(4위) 주원료 제품은 유청 등이 최소 20% 이상 확실히 뒷받침될 때만 진입합니다.</p>
         </div>
-        <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
-          <div class="font-extrabold text-amber-900 text-sm">무난 · ${recMaxStr}위 초과 ~ ${okMaxStr}위 이하</div>
-          <p class="text-amber-800 mt-1 leading-relaxed">대두단백(4위) 중심이거나 완두+곡물 보완 조합(${PEA_GRAIN_PROMOTION.TARGET_RANK}위)으로 일상적인 단백질 보충에 무리가 없는 구간입니다.</p>
+        <div class="rounded-xl border border-amber-200 bg-amber-50/70 dark:bg-transparent p-3.5 dark:border-amber-500/70">
+          <div class="font-extrabold text-amber-900 text-sm dark:text-amber-300">무난 · ${recMaxStr}위 초과 ~ ${okMaxStr}위 이하</div>
+          <p class="text-amber-800 mt-1 leading-relaxed dark:text-amber-300">대두단백(4위) 중심이거나 완두+곡물 보완 조합(${PEA_GRAIN_PROMOTION.TARGET_RANK}위)으로 일상적인 단백질 보충에 무리가 없는 구간입니다.</p>
         </div>
-        <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
-          <div class="font-extrabold text-rose-900 text-sm">고려 · ${okMaxStr}위 초과 (또는 ${LATE_RANK9_DAMPING.TARGET_RANK}위 주원료)</div>
-          <p class="text-rose-800 mt-1 leading-relaxed">단독 비완전 식물성 단백(6~7위), 유청분말(8위), 콜라겐·유리아미노산(${LATE_RANK9_DAMPING.TARGET_RANK}위) 비중이 높은 배합입니다.</p>
+        <div class="rounded-xl border border-rose-200 bg-rose-50/70 dark:bg-transparent p-3.5 dark:border-rose-500/70">
+          <div class="font-extrabold text-rose-900 text-sm dark:text-rose-300">고려 · ${okMaxStr}위 초과 (또는 ${LATE_RANK9_DAMPING.TARGET_RANK}위 주원료)</div>
+          <p class="text-rose-800 mt-1 leading-relaxed dark:text-rose-300">단독 비완전 식물성 단백(6~7위), 유청분말(8위), 콜라겐·유리아미노산(${LATE_RANK9_DAMPING.TARGET_RANK}위) 비중이 높은 배합입니다.</p>
         </div>
       </div>
 
-      <div class="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div class="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
         <table class="w-full text-left text-xs border-collapse">
-          <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+          <thead class="bg-slate-100 text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
             <tr>
               <th class="py-2.5 px-3 font-bold">순위</th>
               <th class="py-2.5 px-3 font-bold">원료군</th>
@@ -146,8 +146,8 @@ function buildProteinRefTabHtml() {
         ${proteinCardsHtml}
       </div>
 
-      <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 space-y-1.5 leading-relaxed">
-        <div class="font-bold text-slate-900">핵심 판독 알고리즘 요약</div>
+      <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 space-y-1.5 leading-relaxed dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
+        <div class="font-bold text-slate-900 dark:text-slate-100">핵심 판독 알고리즘 요약</div>
         <p>1. <strong>안팎 동일 보수적 감쇠 (상위 ${TOP_BLOCK_LIMIT}개)</strong>: 바깥 블록(<code>${DECAY_RATE}^k</code>)과 블랜드 괄호 내부(<code>${DECAY_RATE}^m</code>) 모두 상위 ${TOP_BLOCK_LIMIT}개까지만 보수적 비중(약 ${decayRatioText})을 부여하며 ${TOP_BLOCK_LIMIT + 1}번째부터는 0으로 제외합니다.</p>
         <p>2. <strong>원재료 쪼개기(Ingredient Splitting) 통합</strong>: 동일 계층 내 동일 대표명 또는 인접 동일 순위 원료는 최초 등장 슬롯 1개로 병합해 슬롯 왜곡을 방지합니다.</p>
         <p>3. <strong>${LATE_RANK9_DAMPING.TARGET_RANK}위 주원료 오버라이드 &amp; 후반부 감쇠</strong>: 최대 비중 주원료(동률 포함)가 ${LATE_RANK9_DAMPING.TARGET_RANK}위이면 점수와 무관하게 <strong>고려</strong>로 판정하며, 순서 모드에서 ${LATE_RANK9_DAMPING.MIN_POS_1BASED}번째 이후 미량 첨가된 ${LATE_RANK9_DAMPING.TARGET_RANK}위는 <code>×${LATE_RANK9_DAMPING.MULTIPLIER}</code> 감쇠합니다.</p>
@@ -168,46 +168,46 @@ function buildSugarRefTabHtml() {
         </p>
       </div>
 
-      <div class="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+      <div class="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 dark:border-slate-700 dark:bg-slate-900">
         <div class="relative flex-1">
           <input
             type="text"
             id="sugarRefSearchInput"
             placeholder="공식명 또는 라벨 이명 검색 (예: 폴리글리시톨액, IMO, 환원물엿)"
-            class="w-full rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 pl-3 pr-8 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 transition"
+            class="w-full rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 pl-3 pr-8 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 transition dark:border-slate-600 dark:bg-slate-800/70 dark:focus:bg-slate-900 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <button
             type="button"
             id="sugarRefSearchClear"
-            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold px-1.5 py-0.5 rounded"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold px-1.5 py-0.5 rounded dark:text-slate-500"
             aria-label="검색어 지우기"
           >✕</button>
         </div>
         <div class="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0">
-          <span class="text-slate-400">칩을 누르면 이명·주의사항이 펼쳐집니다</span>
-          <span id="sugarRefMatchCount" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">총 ${SUGAR_DB.length}종</span>
+          <span class="text-slate-400 dark:text-slate-500">칩을 누르면 이명·주의사항이 펼쳐집니다</span>
+          <span id="sugarRefMatchCount" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold dark:bg-slate-800 dark:text-slate-200">총 ${SUGAR_DB.length}종</span>
         </div>
       </div>
 
       <div id="sugarRefGroupsContainer" class="space-y-3"></div>
 
-      <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed">
-        <strong class="text-slate-900">당류 예외 마스킹 안내:</strong> ${maskChipsHtml}은(는) 이름 유사성으로 인한 오탐을 막기 위해 당류 판독에서 자동 제외됩니다.
+      <div class="rounded-xl bg-white border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
+        <strong class="text-slate-900 dark:text-slate-100">당류 예외 마스킹 안내:</strong> ${maskChipsHtml}은(는) 이름 유사성으로 인한 오탐을 막기 위해 당류 판독에서 자동 제외됩니다.
       </div>
     </div>`;
 }
 
 const TIER_CHIP_STYLES = {
   1: {
-    base: 'bg-rose-50/80 text-rose-900 border-rose-200 hover:bg-rose-100',
+    base: 'bg-rose-50/80 text-rose-900 border-rose-200 hover:bg-rose-100 dark:bg-transparent dark:text-rose-300 dark:border-rose-500/70 dark:hover:bg-slate-800',
     active: 'bg-rose-600 text-white border-rose-600 shadow-sm'
   },
   2: {
-    base: 'bg-orange-50/80 text-orange-900 border-orange-200 hover:bg-orange-100',
+    base: 'bg-orange-50/80 text-orange-900 border-orange-200 hover:bg-orange-100 dark:bg-transparent dark:text-orange-300 dark:border-orange-500/70 dark:hover:bg-slate-800',
     active: 'bg-orange-600 text-white border-orange-600 shadow-sm'
   },
   3: {
-    base: 'bg-emerald-50/80 text-emerald-900 border-emerald-200 hover:bg-emerald-100',
+    base: 'bg-emerald-50/80 text-emerald-900 border-emerald-200 hover:bg-emerald-100 dark:bg-transparent dark:text-emerald-300 dark:border-emerald-500/70 dark:hover:bg-slate-800',
     active: 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
   }
 };
@@ -219,32 +219,32 @@ function buildSugarDetailCardHtml(entry, tier) {
     appState.lastSugarRes.grouped[tier].some(item => item.name === entry.name)
   );
   const detectedBadge = isDetected
-    ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">현재 판독 검출</span>'
+    ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-transparent dark:text-indigo-300">현재 판독 검출</span>'
     : '';
   const aliasBadges = entry.aliases
-    .map(a => `<span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[11px]">${escapeHTML(a)}</span>`)
+    .map(a => `<span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[11px] dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200">${escapeHTML(a)}</span>`)
     .join('');
   const noteHtml = entry.parsingNote
-    ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed"><span class="font-bold text-slate-800">파싱·판독 참고:</span> ${escapeHTML(entry.parsingNote)}</div>`
+    ? `<div class="pt-2 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed dark:text-slate-300"><span class="font-bold text-slate-800 dark:text-slate-100">파싱·판독 참고:</span> ${escapeHTML(entry.parsingNote)}</div>`
     : '';
 
   return `
-    <div class="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+    <div class="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 dark:bg-slate-800/70 dark:border-slate-700">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-sm font-extrabold text-slate-900">${escapeHTML(entry.name)}</span>
-          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">식약처 공식명</span>
+          <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100">${escapeHTML(entry.name)}</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">식약처 공식명</span>
           ${detectedBadge}
         </div>
         <button
           type="button"
           data-sugar-close-tier="${tier}"
-          class="text-xs font-bold text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded"
+          class="text-xs font-bold text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded dark:text-slate-500"
           aria-label="상세 닫기"
         >닫기 ✕</button>
       </div>
       <div class="space-y-1.5">
-        <div class="text-[11px] font-bold text-slate-500">실제 라벨 표기 및 이명 (${entry.aliases.length}개)</div>
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">실제 라벨 표기 및 이명 (${entry.aliases.length}개)</div>
         <div class="flex flex-wrap gap-1.5">${aliasBadges}</div>
       </div>
       ${noteHtml}
@@ -285,18 +285,18 @@ function buildSugarTierGroupHtml(tier, tierItems, query, selectedByTier) {
             >${escapeHTML(entry.name)}${aliasHint}</button>`;
         })
         .join('')
-    : '<p class="text-xs text-slate-400">일치하는 원재료가 없습니다.</p>';
+    : '<p class="text-xs text-slate-400 dark:text-slate-500">일치하는 원재료가 없습니다.</p>';
 
   const selectedInTier = tierItems.find(item => item.idx === activeIdx);
   const detailHtml = selectedInTier ? buildSugarDetailCardHtml(selectedInTier.entry, tier) : '';
 
   return `
-    <div class="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-2.5">
-      <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100">
+    <div class="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-2.5 dark:border-slate-700 dark:bg-slate-900">
+      <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800">
         <span class="font-extrabold text-sm ${meta.refTextCls}">${escapeHTML(meta.label)}</span>
-        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${tierItems.length}종</span>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">${tierItems.length}종</span>
       </div>
-      <p class="text-xs text-slate-500 leading-relaxed break-keep">${escapeHTML(meta.desc)}</p>
+      <p class="text-xs text-slate-500 leading-relaxed break-keep dark:text-slate-400">${escapeHTML(meta.desc)}</p>
       <div class="flex flex-wrap gap-1.5 pt-0.5">${chipsHtml}</div>
       ${detailHtml}
     </div>`;

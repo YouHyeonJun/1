@@ -21,7 +21,7 @@ export function writeHistoryList(list) {
   } catch (_) {}
 }
 
-export function saveHistoryEntry(rawText, sugarRes, proteinRes) {
+export function saveHistoryEntry(rawText, sugarRes, proteinRes, calcFormState = null) {
   const cleaned = String(rawText || '').trim();
   if (!cleaned) return;
   const memo = (document.getElementById('productMemoInput')?.value || '').trim();
@@ -33,6 +33,8 @@ export function saveHistoryEntry(rawText, sugarRes, proteinRes) {
     verdict: proteinRes && proteinRes.items.length > 0 ? proteinRes.verdict : '미검출',
     weightedRank: proteinRes && proteinRes.items.length > 0 ? Number(proteinRes.weightedRank.toFixed(2)) : null,
     sugar1: sugarRes ? sugarRes.grouped[1].length : 0,
+    calc: calcFormState && calcFormState.calc ? calcFormState.calc : null,
+    hiddenCarb: calcFormState && calcFormState.hiddenCarb ? calcFormState.hiddenCarb : null,
     savedAt: Date.now()
   };
   list.unshift(entry);
@@ -65,12 +67,12 @@ export function renderHistoryUI() {
       const badgeCls = verdictClsMap[item.verdict] || verdictClsMap['미검출'];
       const rankHint = item.weightedRank !== null ? ` ${item.weightedRank}위` : '';
       return `
-        <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 pl-2 pr-1.5 py-1 text-xs transition max-w-full">
+        <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 pl-2 pr-1.5 py-1 text-xs transition max-w-full dark:border-slate-700">
           <button type="button" data-history-load-id="${escapeHTML(item.id)}" class="inline-flex items-center gap-1.5 min-w-0 text-left">
             <span class="px-1.5 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${badgeCls}">${escapeHTML(item.verdict)}${escapeHTML(rankHint)}</span>
-            <span class="font-medium text-slate-700 truncate max-w-[180px]">${escapeHTML(label)}</span>
+            <span class="font-medium text-slate-700 truncate max-w-[180px] dark:text-slate-200">${escapeHTML(label)}</span>
           </button>
-          <button type="button" data-history-delete-id="${escapeHTML(item.id)}" class="text-slate-400 hover:text-rose-600 px-1 font-bold" aria-label="기록 삭제">✕</button>
+          <button type="button" data-history-delete-id="${escapeHTML(item.id)}" class="text-slate-400 hover:text-rose-600 px-1 font-bold dark:text-slate-500 dark:hover:text-rose-400" aria-label="기록 삭제">✕</button>
         </div>`;
     })
     .join('');

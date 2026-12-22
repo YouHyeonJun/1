@@ -9,6 +9,10 @@ export const appState = {
   inputDebounceTimer: null,
   compareDebounceTimer: null,
   tesseractLoaderPromise: null,
+  ocrWorkers: {},
+  ocrProgressHandler: null,
+  ocrStatusHideTimer: null,
+  isCropModalOpen: false,
   isOcrRunning: false
 };
 

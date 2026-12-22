@@ -6,9 +6,10 @@ import {
 } from '../data.js';
 import { appState, cancelPendingCompareAnalysis } from '../state.js';
 import { escapeHTML, readNumericInputById, showToast } from '../utils/dom.js';
-import { getVerdictSolidCls, getProteinFlagSummaries } from '../utils/styles.js';
+import { getVerdictSolidCls, getProteinFlagSummaries, getWeightModeMeta } from '../utils/styles.js';
 import { analyzeSingleSnapshot } from '../engine/analyzer.js';
 import { computeProteinCalcSnapshot } from './calculator.js';
+import { handleSaveCompareCardPng } from './export-card.js';
 
 function getCompareCalcSnapshot(side) {
   return computeProteinCalcSnapshot({
@@ -77,66 +78,67 @@ export function buildCompareModel({ nameA, nameB, snapA, snapB, calcA, calcB }) 
 }
 
 function formatCompareFlags(proteinRes) {
-  if (!proteinRes || proteinRes.items.length === 0) return '<span class="text-slate-400">없음</span>';
+  if (!proteinRes || proteinRes.items.length === 0) return '<span class="text-slate-400 dark:text-slate-500">없음</span>';
   const tags = getProteinFlagSummaries(proteinRes).map(
     f => `<span class="px-1.5 py-0.5 rounded ${f.chipCls} font-semibold">${escapeHTML(f.shortLabel)}</span>`
   );
   return tags.length > 0
     ? `<div class="flex flex-wrap gap-1">${tags.join('')}</div>`
-    : '<span class="text-emerald-700 font-semibold">특이 경고 없음</span>';
+    : '<span class="text-emerald-700 font-semibold dark:text-emerald-300">특이 경고 없음</span>';
 }
 
 function formatCompareGrade(snap) {
-  if (!snap.hasInput) return '<span class="text-slate-400">미입력</span>';
+  if (!snap.hasInput) return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
   const p = snap.proteinRes;
   if (!p || p.items.length === 0) {
-    return '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold">미검출</span>';
+    return '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold dark:bg-slate-800 dark:text-slate-300">미검출</span>';
   }
   const cls = getVerdictSolidCls(p.verdict, p.isHighSugarLowProtein);
-  return `<span class="px-2 py-0.5 rounded-md font-extrabold ${cls}">${escapeHTML(p.verdict)}</span> <span class="font-bold text-slate-800 ml-1">${p.weightedRank.toFixed(2)}위</span>`;
+  const modeMeta = getWeightModeMeta(p.weightMode);
+  const modeHtml = modeMeta.isExplicit
+    ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-transparent dark:text-emerald-300 dark:border-emerald-500/70">${escapeHTML(modeMeta.label)}</span>`
+    : '';
+  return `<span class="px-2 py-0.5 rounded-md font-extrabold ${cls}">${escapeHTML(p.verdict)}</span> <span class="font-bold text-slate-800 ml-1 dark:text-slate-100">${p.weightedRank.toFixed(2)}위</span>${modeHtml}`;
 }
 
 function formatCompareProteins(snap) {
-  if (!snap.hasInput) return '<span class="text-slate-400">-</span>';
+  if (!snap.hasInput) return '<span class="text-slate-400 dark:text-slate-500">-</span>';
   const p = snap.proteinRes;
-  if (!p || p.items.length === 0) return '<span class="text-slate-400">검출 없음</span>';
-  const totalW = p.items.reduce((acc, it) => acc + it.weight, 0);
-  return p.items
+  if (!p || p.items.length === 0) return '<span class="text-slate-400 dark:text-slate-500">검출 없음</span>';
+  return [...p.items]
+    .sort((a, b) => (a.pos1Based - b.pos1Based) || ((a.innerPos1Based || 0) - (b.innerPos1Based || 0)))
     .slice(0, UI_CONFIG.TOP_PROTEIN_DISPLAY_LIMIT)
-    .map(it => {
-      const pct = totalW > 0 && it.weight > 0 ? `${((it.weight / totalW) * 100).toFixed(0)}%` : '제외';
-      return `<span class="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold">${escapeHTML(it.entry.canonical)} (${it.effectiveRank}위 · ${pct})</span>`;
-    })
+    .map(it => `<span class="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold dark:bg-slate-800 dark:text-slate-100">#${it.pos1Based} ${escapeHTML(it.entry.canonical)}(${it.effectiveRank}위)</span>`)
     .join('');
 }
 
 function formatCompareSugarTier(snap, tier) {
-  if (!snap.hasInput) return '<span class="text-slate-400">-</span>';
+  if (!snap.hasInput) return '<span class="text-slate-400 dark:text-slate-500">-</span>';
   const items = snap.sugarRes.grouped[tier];
-  if (items.length === 0) return '<span class="text-slate-400">없음 (0건)</span>';
+  if (items.length === 0) return '<span class="text-slate-400 dark:text-slate-500">없음 (0건)</span>';
   const badgeCls = SUGAR_TIER_META[tier].badgeCls;
-  return `<span class="px-1.5 py-0.5 rounded font-bold mr-1.5 ${badgeCls}">${items.length}건</span><span class="text-slate-700">${escapeHTML(items.map(i => i.name).join(', '))}</span>`;
+  return `<span class="px-1.5 py-0.5 rounded font-bold mr-1.5 ${badgeCls}">${items.length}건</span><span class="text-slate-700 dark:text-slate-200">${escapeHTML(items.map(i => i.name).join(', '))}</span>`;
 }
 
 function formatComparePricePerG(calc) {
-  if (!calc || calc.pricePerG === null) return '<span class="text-slate-400">미입력</span>';
-  return `<span class="font-extrabold text-slate-900">${Math.round(calc.pricePerG).toLocaleString('ko-KR')}원 / g</span> <span class="text-[11px] text-slate-500 ml-1">(20g 약 ${calc.cost20g.toLocaleString('ko-KR')}원)</span>`;
+  if (!calc || calc.pricePerG === null) return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
+  return `<span class="font-extrabold text-slate-900 dark:text-slate-100">${Math.round(calc.pricePerG).toLocaleString('ko-KR')}원 / g</span> <span class="text-[11px] text-slate-500 ml-1 dark:text-slate-400">(20g 약 ${calc.cost20g.toLocaleString('ko-KR')}원)</span>`;
 }
 
 function formatCompareServingCost(calc) {
-  if (!calc || calc.servings === null) return '<span class="text-slate-400">미입력</span>';
+  if (!calc || calc.servings === null) return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
   const main = calc.pricePerServing !== null
     ? `${calc.pricePerServing.toLocaleString('ko-KR')}원 / 회`
     : `총 ${calc.servings.toFixed(1)}회`;
   const sub = calc.totalProtein !== null
     ? `총 ${calc.servings.toFixed(1)}회 · ${calc.totalProtein.toFixed(1)}g`
     : `총 ${calc.servings.toFixed(1)}회`;
-  return `<span class="font-bold text-slate-800">${main}</span> <span class="text-[11px] text-slate-500 ml-1">(${sub})</span>`;
+  return `<span class="font-bold text-slate-800 dark:text-slate-100">${main}</span> <span class="text-[11px] text-slate-500 ml-1 dark:text-slate-400">(${sub})</span>`;
 }
 
 function formatCompareDensity(calc) {
-  if (!calc || !calc.densityText || calc.densityText === '-') return '<span class="text-slate-400">미입력</span>';
-  return `<span class="font-bold text-slate-800">${escapeHTML(calc.densityText)}</span>`;
+  if (!calc || !calc.densityText || calc.densityText === '-') return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
+  return `<span class="font-bold text-slate-800 dark:text-slate-100">${escapeHTML(calc.densityText)}</span>`;
 }
 
 export function renderCompareUI(model) {
@@ -144,7 +146,7 @@ export function renderCompareUI(model) {
   if (!box) return;
 
   if (!model.hasAnyData) {
-    box.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">제품 A와 제품 B의 원재료명을 입력하면 나란히 비교 결과가 표시됩니다.</p>';
+    box.innerHTML = '<p class="text-xs text-slate-400 text-center py-4 dark:text-slate-500">제품 A와 제품 B의 원재료명을 입력하면 나란히 비교 결과가 표시됩니다.</p>';
     return;
   }
 
@@ -161,17 +163,17 @@ export function renderCompareUI(model) {
   const calcRowsHtml = model.hasAnyCalc
     ? `
       <tr>
-        <td class="py-2.5 px-3 font-bold text-indigo-800 bg-indigo-50/40">단백질 1g당 단가</td>
+        <td class="py-2.5 px-3 font-bold text-indigo-800 bg-indigo-50/40 dark:bg-transparent dark:text-indigo-300">단백질 1g당 단가</td>
         <td class="py-2.5 px-3">${formatComparePricePerG(model.calcA)}</td>
         <td class="py-2.5 px-3">${formatComparePricePerG(model.calcB)}</td>
       </tr>
       <tr>
-        <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">1회당 가격 · 제공량</td>
+        <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60 dark:bg-slate-800/70 dark:text-slate-200">1회당 가격 · 제공량</td>
         <td class="py-2.5 px-3">${formatCompareServingCost(model.calcA)}</td>
         <td class="py-2.5 px-3">${formatCompareServingCost(model.calcB)}</td>
       </tr>
       <tr>
-        <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">단백질 밀도</td>
+        <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60 dark:bg-slate-800/70 dark:text-slate-200">단백질 밀도</td>
         <td class="py-2.5 px-3">${formatCompareDensity(model.calcA)}</td>
         <td class="py-2.5 px-3">${formatCompareDensity(model.calcB)}</td>
       </tr>`
@@ -179,35 +181,32 @@ export function renderCompareUI(model) {
 
   box.innerHTML = `
     <div class="space-y-4">
-      <div class="rounded-xl bg-slate-900 text-slate-100 px-4 py-3 text-xs sm:text-sm leading-relaxed">
-        <span class="font-bold text-amber-300 mr-1.5">비교 요약:</span>${escapeHTML(model.verdictNote)}
-      </div>
-      <div class="overflow-x-auto rounded-xl border border-slate-200">
+      <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
         <table class="w-full text-left text-xs border-collapse">
           <thead>
-            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
               <th class="py-2.5 px-3 font-bold w-36">비교 항목</th>
               <th class="py-2.5 px-3 font-bold">${escapeHTML(model.nameA)}</th>
               <th class="py-2.5 px-3 font-bold">${escapeHTML(model.nameB)}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 bg-white">
+          <tbody class="divide-y divide-slate-100 bg-white dark:bg-slate-900">
             <tr>
-              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">단백질 등급 · 점수</td>
+              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60 dark:bg-slate-800/70 dark:text-slate-200">단백질 등급 · 점수</td>
               <td class="py-2.5 px-3">${formatCompareGrade(model.snapA)}</td>
               <td class="py-2.5 px-3">${formatCompareGrade(model.snapB)}</td>
             </tr>
             <tr>
-              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">주요 단백질 원료</td>
+              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60 dark:bg-slate-800/70 dark:text-slate-200">주요 단백질 원료</td>
               <td class="py-2.5 px-3">${formatCompareProteins(model.snapA)}</td>
               <td class="py-2.5 px-3">${formatCompareProteins(model.snapB)}</td>
             </tr>
             ${sugarRowsHtml}
             ${calcRowsHtml}
             <tr>
-              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60">주의 · 참고 플래그</td>
-              <td class="py-2.5 px-3">${model.snapA.hasInput ? formatCompareFlags(model.snapA.proteinRes) : '<span class="text-slate-400">-</span>'}</td>
-              <td class="py-2.5 px-3">${model.snapB.hasInput ? formatCompareFlags(model.snapB.proteinRes) : '<span class="text-slate-400">-</span>'}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-700 bg-slate-50/60 dark:bg-slate-800/70 dark:text-slate-200">주의 · 참고 플래그</td>
+              <td class="py-2.5 px-3">${model.snapA.hasInput ? formatCompareFlags(model.snapA.proteinRes) : '<span class="text-slate-400 dark:text-slate-500">-</span>'}</td>
+              <td class="py-2.5 px-3">${model.snapB.hasInput ? formatCompareFlags(model.snapB.proteinRes) : '<span class="text-slate-400 dark:text-slate-500">-</span>'}</td>
             </tr>
           </tbody>
         </table>
@@ -215,8 +214,8 @@ export function renderCompareUI(model) {
     </div>`;
 }
 
-export function runCompareAnalysis() {
-  const model = buildCompareModel({
+export function getCurrentCompareModel() {
+  return buildCompareModel({
     nameA: (document.getElementById('compareNameA')?.value || '').trim() || '제품 A',
     nameB: (document.getElementById('compareNameB')?.value || '').trim() || '제품 B',
     snapA: analyzeSingleSnapshot(document.getElementById('compareInputA')?.value || ''),
@@ -224,7 +223,10 @@ export function runCompareAnalysis() {
     calcA: getCompareCalcSnapshot('A'),
     calcB: getCompareCalcSnapshot('B')
   });
-  renderCompareUI(model);
+}
+
+export function runCompareAnalysis() {
+  renderCompareUI(getCurrentCompareModel());
 }
 
 function fillCompareCalc(side, calc) {
@@ -308,6 +310,13 @@ export function initCompareEvents() {
       });
       runCompareAnalysis();
       showToast('제품 A와 제품 B를 교체했습니다.');
+    });
+  }
+
+  const saveComparePngBtn = document.getElementById('saveComparePngBtn');
+  if (saveComparePngBtn) {
+    saveComparePngBtn.addEventListener('click', () => {
+      handleSaveCompareCardPng(getCurrentCompareModel());
     });
   }
 }

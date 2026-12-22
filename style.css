@@ -1,8 +1,18 @@
+html.dark {
+  color-scheme: dark;
+}
+
 body {
   font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   background-color: #F8FAFC;
   color: #0F172A;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html.dark body {
+  background-color: #020617;
+  color: #F1F5F9;
 }
 
 /* 말풍선 툴팁 (공통 relative 컨테이너 기준 right-0 정렬) */
@@ -21,6 +31,16 @@ body {
   color: #78350F;
   border-bottom-color: #78350F;
 }
+html.dark .tooltip-trigger {
+  color: #FBBF24;
+  border-bottom-color: #F59E0B;
+}
+html.dark .tooltip-trigger:hover,
+html.dark .tooltip-trigger[aria-expanded="true"] {
+  color: #FDE68A;
+  border-bottom-color: #FDE68A;
+}
+
 .speech-bubble {
   visibility: hidden;
   opacity: 0;
@@ -42,6 +62,11 @@ body {
   font-size: 14px;
   line-height: 1.65;
 }
+html.dark .speech-bubble {
+  background-color: #1E293B;
+  border-color: #475569;
+  box-shadow: 0 20px 38px -8px rgba(0, 0, 0, 0.65);
+}
 .speech-bubble::before {
   content: '';
   position: absolute;
@@ -50,6 +75,9 @@ body {
   border-width: 8px;
   border-style: solid;
   border-color: transparent transparent #0F172A transparent;
+}
+html.dark .speech-bubble::before {
+  border-color: transparent transparent #1E293B transparent;
 }
 .tooltip-group:hover .speech-bubble,
 .tooltip-group:focus-within .speech-bubble,
