@@ -139,13 +139,13 @@ export function buildSummaryCardData(raw, sugarRes, proteinRes, memo = '', calcS
     }
     if (calcSnap.servings !== null) {
       calcMetrics.push({
-        label: calcSnap.pricePerServing !== null ? '1회 제공당 가격' : '총 제공 횟수',
+        label: calcSnap.pricePerServing !== null ? '1회 제공당 가격 · 총 제공량' : '총 제공 횟수',
         value: calcSnap.pricePerServing !== null
-          ? `${calcSnap.pricePerServing.toLocaleString('ko-KR')}원 / 회`
-          : `총 ${calcSnap.servings.toFixed(1)}회`,
+          ? `${calcSnap.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${calcSnap.servings.toFixed(1)}회`
+          : `총 ${calcSnap.servings.toFixed(1)}회 제공`,
         sub: calcSnap.totalProtein !== null
-          ? `총 ${calcSnap.servings.toFixed(1)}회 · ${calcSnap.totalProtein.toFixed(1)}g`
-          : `총 ${calcSnap.servings.toFixed(1)}회 제공`
+          ? `총 단백질 ${calcSnap.totalProtein.toFixed(1)}g`
+          : '1회 단백질 미입력'
       });
     }
     if (calcSnap.densityText && calcSnap.densityText !== '-') {
@@ -387,9 +387,9 @@ function drawCardCalcSection(ctx, cardData, innerX, innerW, startY, T) {
     ctx.fillStyle = T.textSecondary;
     ctx.fillText(m.label, bx + 18, y + 16);
 
-    ctx.font = `800 26px ${T.fontFamily}`;
+    ctx.font = m.value.length > 12 ? `800 21px ${T.fontFamily}` : `800 26px ${T.fontFamily}`;
     ctx.fillStyle = T.textPrimary;
-    ctx.fillText(m.value, bx + 18, y + 40);
+    ctx.fillText(wrapCanvasLines(ctx, m.value, colW - 36, 1)[0], bx + 18, m.value.length > 12 ? y + 43 : y + 40);
 
     ctx.font = `500 15px ${T.fontFamily}`;
     ctx.fillStyle = T.textMuted;
@@ -514,12 +514,11 @@ function getCompareSideCalcTexts(calc) {
   let serving = '미입력';
   if (calc && calc.servings !== null) {
     const main = calc.pricePerServing !== null
-      ? `${calc.pricePerServing.toLocaleString('ko-KR')}원/회`
-      : `총 ${calc.servings.toFixed(1)}회`;
-    const sub = calc.totalProtein !== null
-      ? `총 ${calc.servings.toFixed(1)}회 · ${calc.totalProtein.toFixed(1)}g`
-      : `총 ${calc.servings.toFixed(1)}회`;
-    serving = `${main} (${sub})`;
+      ? `${calc.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${calc.servings.toFixed(1)}회`
+      : `총 ${calc.servings.toFixed(1)}회 제공`;
+    serving = calc.totalProtein !== null
+      ? `${main} (총 단백질 ${calc.totalProtein.toFixed(1)}g)`
+      : main;
   }
   const density = calc && calc.densityText && calc.densityText !== '-' ? calc.densityText : '미입력';
   return { pricePerG, serving, density };

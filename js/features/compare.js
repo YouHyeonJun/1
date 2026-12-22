@@ -128,12 +128,12 @@ function formatComparePricePerG(calc) {
 function formatCompareServingCost(calc) {
   if (!calc || calc.servings === null) return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
   const main = calc.pricePerServing !== null
-    ? `${calc.pricePerServing.toLocaleString('ko-KR')}원 / 회`
-    : `총 ${calc.servings.toFixed(1)}회`;
+    ? `${calc.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${calc.servings.toFixed(1)}회 제공`
+    : `총 ${calc.servings.toFixed(1)}회 제공`;
   const sub = calc.totalProtein !== null
-    ? `총 ${calc.servings.toFixed(1)}회 · ${calc.totalProtein.toFixed(1)}g`
-    : `총 ${calc.servings.toFixed(1)}회`;
-  return `<span class="font-bold text-slate-800 dark:text-slate-100">${main}</span> <span class="text-[11px] text-slate-500 ml-1 dark:text-slate-400">(${sub})</span>`;
+    ? ` <span class="text-[11px] text-slate-500 ml-1 dark:text-slate-400">(총 단백질 ${calc.totalProtein.toFixed(1)}g)</span>`
+    : '';
+  return `<span class="font-bold text-slate-800 dark:text-slate-100">${main}</span>${sub}`;
 }
 
 function formatCompareDensity(calc) {

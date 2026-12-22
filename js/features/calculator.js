@@ -207,11 +207,11 @@ export function updateNutritionCalculator(showFeedback = false) {
 
   if (snap.servings !== null) {
     perServVal.textContent = snap.pricePerServing !== null
-      ? `${snap.pricePerServing.toLocaleString('ko-KR')}원 / 회`
-      : `총 ${snap.servings.toFixed(1)}회`;
+      ? `${snap.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${snap.servings.toFixed(1)}회 제공`
+      : `총 ${snap.servings.toFixed(1)}회 제공`;
     perServHint.textContent = snap.totalProtein !== null
-      ? `총 ${snap.servings.toFixed(1)}회 제공 · 총 단백질 ${snap.totalProtein.toFixed(1)}g`
-      : `총 ${snap.servings.toFixed(1)}회 제공 (1회 단백질을 입력하면 총 단백질 산출)`;
+      ? `총 단백질 ${snap.totalProtein.toFixed(1)}g`
+      : '1회 단백질을 입력하면 총 단백질이 산출됩니다.';
   } else {
     perServVal.textContent = '-';
     perServHint.textContent = '총 제공 횟수와 총 단백질량이 표시됩니다.';
