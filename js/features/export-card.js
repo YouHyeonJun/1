@@ -6,97 +6,15 @@ import {
 } from '../data.js';
 import { isDarkThemeActive } from './theme.js';
 import { appState } from '../state.js';
-import { copyTextToClipboard, showToast } from '../utils/dom.js';
+import { showToast, sanitizeFilename } from '../utils/dom.js';
 import { getProteinFlagSummaries, getWeightModeMeta } from '../utils/styles.js';
-
-export function buildAnalysisSummaryText(raw, sugarRes, proteinRes, memo = '') {
-  const header = memo.trim()
-    ? `[원재료 정밀 판독] ${memo.trim()}`
-    : '[원재료 정밀 판독 결과]';
-
-  const topProteins = proteinRes && proteinRes.items.length > 0
-    ? proteinRes.items.slice(0, UI_CONFIG.TOP_PROTEIN_DISPLAY_LIMIT)
-    : [];
-  const protLine = topProteins.length > 0
-    ? `• 단백질: ${proteinRes.verdict} (가중 평균 ${proteinRes.weightedRank.toFixed(2)}위) — ${topProteins.map(i => `${i.entry.canonical}(${i.effectiveRank}위)`).join(', ')}`
-    : '• 단백질: 검출된 유효 단백질 원료 없음';
-
-  const sugarParts = [1, 2, 3].reduce((acc, tier) => {
-    const names = sugarRes && sugarRes.grouped[tier] ? sugarRes.grouped[tier].map(i => i.name) : [];
-    if (names.length > 0) {
-      acc.push(`${SUGAR_TIER_META[tier].summaryLabel} ${names.join(', ')}`);
-    }
-    return acc;
-  }, []);
-  const sugarLine = sugarParts.length > 0
-    ? `• 당류·감미료: ${sugarParts.join(' / ')}`
-    : '• 당류·감미료: 검출 없음';
-
-  const flags = getProteinFlagSummaries(proteinRes)
-    .map(f => f.summaryLabel)
-    .filter(Boolean);
-  const flagLine = flags.length > 0 ? `• 참고 플래그: ${flags.join(', ')}` : '';
-
-  return [header, protLine, sugarLine, flagLine].filter(Boolean).join('\n');
-}
-
-export function handleCopySummary() {
-  const raw = (document.getElementById('ingredientInput')?.value || '').trim();
-  if (!raw || !appState.lastSugarRes || !appState.lastProteinRes) {
-    showToast('복사할 판독 결과가 없습니다. 원재료명을 먼저 입력해주세요.');
-    return;
-  }
-  const memo = document.getElementById('productMemoInput')?.value || '';
-  const summary = buildAnalysisSummaryText(raw, appState.lastSugarRes, appState.lastProteinRes, memo);
-  copyTextToClipboard(summary)
-    .then(() => showToast('판독 결과 요약이 클립보드에 복사되었습니다.'))
-    .catch(() => showToast('클립보드 복사에 실패했습니다.'));
-}
-
-export function buildShareUrl(raw, memo = '') {
-  const baseUrl = location.origin && location.origin !== 'null'
-    ? `${location.origin}${location.pathname}`
-    : location.href.split('?')[0];
-  const params = new URLSearchParams();
-  params.set('q', raw);
-  if (memo.trim()) params.set('name', memo.trim());
-  return `${baseUrl}?${params.toString()}`;
-}
-
-export function handleCopyShareLink() {
-  const raw = (document.getElementById('ingredientInput')?.value || '').trim();
-  if (!raw) {
-    showToast('공유할 원재료명을 먼저 입력해주세요.');
-    return;
-  }
-  const memo = document.getElementById('productMemoInput')?.value || '';
-  const url = buildShareUrl(raw, memo);
-  const isTooLong = url.length > UI_CONFIG.SHARE_URL_WARN_LENGTH;
-  if (isTooLong) {
-    showToast('원재료명이 매우 길어 일부 앱에서 링크가 잘릴 수 있습니다. (복사 진행)');
-  }
-  copyTextToClipboard(url)
-    .then(() => {
-      if (!isTooLong) showToast('공유 링크가 클립보드에 복사되었습니다.');
-    })
-    .catch(() => showToast('링크 복사에 실패했습니다.'));
-}
-
-export function loadFromUrlQuery() {
-  try {
-    const params = new URLSearchParams(location.search);
-    const q = params.get('q');
-    const name = params.get('name');
-    if (q && q.trim()) {
-      const input = document.getElementById('ingredientInput');
-      const memo = document.getElementById('productMemoInput');
-      if (input) input.value = q;
-      if (memo && name) memo.value = name.slice(0, UI_CONFIG.MEMO_MAX_LENGTH);
-      return true;
-    }
-  } catch (_) {}
-  return false;
-}
+import { formatTopProteinsByOrder, formatServingCostDisplay } from '../utils/format.js';
+import {
+  drawRoundedRect,
+  wrapCanvasLines,
+  drawPill,
+  downloadCanvasAsPng
+} from '../utils/canvas.js';
 
 export function buildSummaryCardData(raw, sugarRes, proteinRes, memo = '', calcSnap = null) {
   const title = memo.trim() || '원재료 정밀 판독 요약';
@@ -109,10 +27,7 @@ export function buildSummaryCardData(raw, sugarRes, proteinRes, memo = '', calcS
   const weightModeTone = weightModeMeta ? weightModeMeta.cardTone : 'neutral';
 
   const topProteins = hasProtein
-    ? [...proteinRes.items]
-        .sort((a, b) => (a.pos1Based - b.pos1Based) || ((a.innerPos1Based || 0) - (b.innerPos1Based || 0)))
-        .slice(0, UI_CONFIG.TOP_PROTEIN_DISPLAY_LIMIT)
-        .map(it => `#${it.pos1Based} ${it.entry.canonical}(${it.effectiveRank}위)`)
+    ? formatTopProteinsByOrder(proteinRes.items).map(item => item.label)
     : [];
 
   const sugars = [1, 2, 3].map(tier => {
@@ -137,15 +52,12 @@ export function buildSummaryCardData(raw, sugarRes, proteinRes, memo = '', calcS
         sub: `20g 약 ${calcSnap.cost20g.toLocaleString('ko-KR')}원`
       });
     }
-    if (calcSnap.servings !== null) {
+    const servingFmt = formatServingCostDisplay(calcSnap, { compact: true });
+    if (servingFmt.hasServings) {
       calcMetrics.push({
         label: calcSnap.pricePerServing !== null ? '1회 제공당 가격 · 총 제공량' : '총 제공 횟수',
-        value: calcSnap.pricePerServing !== null
-          ? `${calcSnap.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${calcSnap.servings.toFixed(1)}회`
-          : `총 ${calcSnap.servings.toFixed(1)}회 제공`,
-        sub: calcSnap.totalProtein !== null
-          ? `총 단백질 ${calcSnap.totalProtein.toFixed(1)}g`
-          : '1회 단백질 미입력'
+        value: servingFmt.mainText,
+        sub: servingFmt.subText
       });
     }
     if (calcSnap.densityText && calcSnap.densityText !== '-') {
@@ -174,60 +86,6 @@ export function buildSummaryCardData(raw, sugarRes, proteinRes, memo = '', calcS
     dateText,
     rawLength: String(raw || '').trim().length
   };
-}
-
-function drawRoundedRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function wrapCanvasLines(ctx, text, maxWidth, maxLines = 2) {
-  const str = String(text || '');
-  if (!str) return [''];
-  const tokens = str.split(/(\s+)/);
-  const lines = [];
-  let current = '';
-
-  for (const tk of tokens) {
-    const candidate = current + tk;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else if (current.trim().length > 0) {
-      lines.push(current.trim());
-      if (lines.length === maxLines) break;
-      current = tk.trimStart();
-    } else {
-      let chunk = '';
-      for (const ch of tk) {
-        if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
-          lines.push(chunk);
-          if (lines.length === maxLines) break;
-          chunk = ch;
-        } else {
-          chunk += ch;
-        }
-      }
-      current = chunk;
-      if (lines.length === maxLines) break;
-    }
-  }
-  if (lines.length < maxLines && current.trim()) {
-    lines.push(current.trim());
-  }
-  if (lines.length === maxLines && str.length > lines.join(' ').length) {
-    const last = lines[maxLines - 1];
-    lines[maxLines - 1] = last.length > 2 ? `${last.slice(0, -1)}…` : `${last}…`;
-  }
-  return lines;
 }
 
 function drawCardHeader(ctx, cardData, innerX, innerW, startY, T) {
@@ -278,23 +136,18 @@ function drawCardProteinSection(ctx, cardData, innerX, innerW, startY, T) {
     const rankW = ctx.measureText(cardData.weightedRankText).width;
     const mp = (T.flagPalette && T.flagPalette[cardData.weightModeTone]) || { bg: T.flagBg, fg: T.flagFg, border: T.border };
     ctx.font = `700 16px ${T.fontFamily}`;
-    const mw = ctx.measureText(cardData.weightModeLabel).width + 22;
+    const estW = ctx.measureText(cardData.weightModeLabel).width + 22;
     const mx = innerX + 178 + rankW + 14;
-    if (mx + mw <= innerX + innerW - 16) {
-      drawRoundedRect(ctx, mx, y + 23, mw, 30, 8);
-      ctx.fillStyle = mp.bg;
-      ctx.fill();
-      if (mp.border) {
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = mp.border;
-        ctx.stroke();
-      }
-      ctx.fillStyle = mp.fg;
-      ctx.textBaseline = 'middle';
-      ctx.fillText(cardData.weightModeLabel, mx + 11, y + 38);
-      ctx.textBaseline = 'top';
+    if (mx + estW <= innerX + innerW - 16) {
+      drawPill(ctx, mx, y + 23, cardData.weightModeLabel, mp, T.fontFamily, {
+        fontSize: 16,
+        height: 30,
+        padX: 11,
+        radius: 8
+      });
     }
   }
+
   ctx.font = `600 21px ${T.fontFamily}`;
   ctx.fillStyle = T.textSecondary;
   const protSummary = cardData.topProteins.length > 0
@@ -305,27 +158,21 @@ function drawCardProteinSection(ctx, cardData, innerX, innerW, startY, T) {
 
   if (cardData.flags.length > 0) {
     let fx = innerX;
-    ctx.font = `700 18px ${T.fontFamily}`;
     for (const flag of cardData.flags) {
       const label = typeof flag === 'string' ? flag : flag.label;
       const tone = typeof flag === 'string' ? 'neutral' : (flag.tone || 'neutral');
       const fp = (T.flagPalette && T.flagPalette[tone]) || { bg: T.flagBg, fg: T.flagFg, border: T.border };
-      const fw = ctx.measureText(label).width + 28;
-      if (fx + fw > innerX + innerW) break;
-      drawRoundedRect(ctx, fx, y, fw, 36, 10);
-      ctx.fillStyle = fp.bg;
-      ctx.fill();
-      if (fp.border) {
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = fp.border;
-        ctx.stroke();
-      }
-      ctx.fillStyle = fp.fg;
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, fx + 14, y + 19);
+      ctx.font = `700 18px ${T.fontFamily}`;
+      const estW = ctx.measureText(label).width + 28;
+      if (fx + estW > innerX + innerW) break;
+      const fw = drawPill(ctx, fx, y, label, fp, T.fontFamily, {
+        fontSize: 18,
+        height: 36,
+        padX: 14,
+        radius: 10
+      });
       fx += fw + 10;
     }
-    ctx.textBaseline = 'top';
     y += 56;
   }
   return y;
@@ -438,24 +285,6 @@ export function renderSummaryCardCanvas(cardData, { isDark = isDarkThemeActive()
   return canvas;
 }
 
-function downloadCanvasAsPng(canvas, fileName, successMessage) {
-  canvas.toBlob(blob => {
-    if (!blob) {
-      showToast('이미지 생성에 실패했습니다.');
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(successMessage);
-  }, 'image/png');
-}
-
 export function handleSaveSummaryCardPng() {
   const raw = (document.getElementById('ingredientInput')?.value || '').trim();
   if (!raw || !appState.lastSugarRes || !appState.lastProteinRes) {
@@ -466,38 +295,15 @@ export function handleSaveSummaryCardPng() {
   const cardData = buildSummaryCardData(raw, appState.lastSugarRes, appState.lastProteinRes, memo, appState.lastCalcSnapshot);
   const canvas = renderSummaryCardCanvas(cardData);
 
-  const safeName = (memo || '요약카드').replace(/[\\/:*?"<>|]/g, '_').slice(0, UI_CONFIG.CARD_FILENAME_MAX_LEN);
+  const safeName = sanitizeFilename(memo, '요약카드', UI_CONFIG.CARD_FILENAME_MAX_LEN);
   downloadCanvasAsPng(canvas, `원재료판독_${safeName}.png`, '판독 요약 카드 이미지(PNG)가 저장되었습니다.');
-}
-
-function drawPill(ctx, x, y, text, palette, T, fontSize = 15, height = 28) {
-  ctx.font = `700 ${fontSize}px ${T.fontFamily}`;
-  const w = ctx.measureText(text).width + 20;
-  drawRoundedRect(ctx, x, y, w, height, 8);
-  ctx.fillStyle = palette.bg;
-  ctx.fill();
-  if (palette.border) {
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = palette.border;
-    ctx.stroke();
-  }
-  ctx.fillStyle = palette.fg;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillText(text, x + 10, y + height / 2 + 0.5);
-  ctx.textBaseline = 'top';
-  return w;
 }
 
 function getCompareSideProteinsText(snap) {
   if (!snap || !snap.hasInput) return '-';
   const p = snap.proteinRes;
   if (!p || p.items.length === 0) return '검출 없음';
-  return [...p.items]
-    .sort((a, b) => (a.pos1Based - b.pos1Based) || ((a.innerPos1Based || 0) - (b.innerPos1Based || 0)))
-    .slice(0, UI_CONFIG.TOP_PROTEIN_DISPLAY_LIMIT)
-    .map(it => `#${it.pos1Based} ${it.entry.canonical}(${it.effectiveRank}위)`)
-    .join(' · ');
+  return formatTopProteinsByOrder(p.items).map(item => item.label).join(' · ');
 }
 
 function getCompareSideSugarText(snap, tier) {
@@ -511,15 +317,7 @@ function getCompareSideCalcTexts(calc) {
   const pricePerG = calc && calc.pricePerG !== null
     ? `${Math.round(calc.pricePerG).toLocaleString('ko-KR')}원/g (20g 약 ${calc.cost20g.toLocaleString('ko-KR')}원)`
     : '미입력';
-  let serving = '미입력';
-  if (calc && calc.servings !== null) {
-    const main = calc.pricePerServing !== null
-      ? `${calc.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${calc.servings.toFixed(1)}회`
-      : `총 ${calc.servings.toFixed(1)}회 제공`;
-    serving = calc.totalProtein !== null
-      ? `${main} (총 단백질 ${calc.totalProtein.toFixed(1)}g)`
-      : main;
-  }
+  const serving = formatServingCostDisplay(calc, { compact: true }).inlineText;
   const density = calc && calc.densityText && calc.densityText !== '-' ? calc.densityText : '미입력';
   return { pricePerG, serving, density };
 }
@@ -563,7 +361,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // Background + accent bar
   ctx.fillStyle = T.bg;
   ctx.fillRect(0, 0, W, H);
   const segW = W / T.accentBar.length;
@@ -572,7 +369,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
     ctx.fillRect(i * segW, 0, segW + 1, 10);
   });
 
-  // Outer card
   drawRoundedRect(ctx, cardX, outerPad, cardW, H - outerPad * 2, 28);
   ctx.fillStyle = T.cardBg;
   ctx.fill();
@@ -580,7 +376,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
   ctx.strokeStyle = T.border;
   ctx.stroke();
 
-  // Header
   const now = new Date();
   const dateText = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
   ctx.font = `700 20px ${T.fontFamily}`;
@@ -597,12 +392,10 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
   const titleText = wrapCanvasLines(ctx, `${model.nameA}  vs  ${model.nameB}`, innerW, 1)[0];
   ctx.fillText(titleText, innerX, headerTopY + 38);
 
-  // Table container clip
   ctx.save();
   drawRoundedRect(ctx, innerX, tableStartY, innerW, tableTotalH, 16);
   ctx.clip();
 
-  // Table header row
   ctx.fillStyle = T.panelBg;
   ctx.fillRect(innerX, tableStartY, innerW, tableHeaderH);
   ctx.font = `800 17px ${T.fontFamily}`;
@@ -613,16 +406,13 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
   ctx.fillText(wrapCanvasLines(ctx, model.nameA, sideColW - 28, 1)[0], innerX + labelColW + 16, tableStartY + tableHeaderH / 2 + 1);
   ctx.fillText(wrapCanvasLines(ctx, model.nameB, sideColW - 28, 1)[0], innerX + labelColW + sideColW + 16, tableStartY + tableHeaderH / 2 + 1);
 
-  const calcA = getCompareSideCalcTexts(model.calcA);
-  const calcB = getCompareSideCalcTexts(model.calcB);
   const sides = [
-    { snap: model.snapA, calcText: calcA, x: innerX + labelColW },
-    { snap: model.snapB, calcText: calcB, x: innerX + labelColW + sideColW }
+    { snap: model.snapA, calcText: getCompareSideCalcTexts(model.calcA), x: innerX + labelColW },
+    { snap: model.snapB, calcText: getCompareSideCalcTexts(model.calcB), x: innerX + labelColW + sideColW }
   ];
 
   let ry = tableStartY + tableHeaderH;
   rows.forEach(row => {
-    // Row top border
     ctx.strokeStyle = T.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -630,7 +420,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
     ctx.lineTo(innerX + innerW, ry);
     ctx.stroke();
 
-    // Label column fill
     if (row.kind === 'sugar') {
       const sp = T.sugarPalette[row.tier];
       ctx.fillStyle = sp.bg;
@@ -646,7 +435,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
     ctx.textBaseline = 'middle';
     ctx.fillText(row.label, innerX + 18, ry + row.h / 2 + 1);
 
-    // Side cells
     sides.forEach(side => {
       const cx = side.x + 16;
       const cw = sideColW - 32;
@@ -659,12 +447,12 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
           ctx.fillStyle = T.textMuted;
           ctx.fillText('미입력', cx, ry + row.h / 2 + 1);
         } else if (!snap.proteinRes || snap.proteinRes.items.length === 0) {
-          drawPill(ctx, cx, ry + (row.h - 30) / 2, '미검출', T.verdictPalette['미검출'], T, 15, 30);
+          drawPill(ctx, cx, ry + (row.h - 30) / 2, '미검출', T.verdictPalette['미검출'], T.fontFamily, { fontSize: 15, height: 30 });
         } else {
           const pr = snap.proteinRes;
           const vKey = pr.verdict === '추천' && pr.isHighSugarLowProtein ? '추천_주의' : pr.verdict;
           const vp = T.verdictPalette[vKey] || T.verdictPalette['미검출'];
-          const bw = drawPill(ctx, cx, ry + (row.h - 30) / 2, pr.verdict, { bg: vp.bg, fg: vp.fg }, T, 15, 30);
+          const bw = drawPill(ctx, cx, ry + (row.h - 30) / 2, pr.verdict, { bg: vp.bg, fg: vp.fg }, T.fontFamily, { fontSize: 15, height: 30 });
           ctx.font = `800 18px ${T.fontFamily}`;
           ctx.fillStyle = T.textPrimary;
           ctx.textBaseline = 'middle';
@@ -675,7 +463,7 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
             const rw = ctx.measureText(rankStr).width;
             const px = cx + bw + 10 + rw + 8;
             if (px + 100 <= side.x + sideColW - 10) {
-              drawPill(ctx, px, ry + (row.h - 26) / 2, modeMeta.shortLabel, T.flagPalette.emerald, T, 13, 26);
+              drawPill(ctx, px, ry + (row.h - 26) / 2, modeMeta.shortLabel, T.flagPalette.emerald, T.fontFamily, { fontSize: 13, height: 26 });
             }
           }
         }
@@ -696,7 +484,7 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
           ctx.fillText(info.text, cx, ry + row.h / 2 + 1);
         } else {
           const sp = T.sugarPalette[row.tier];
-          const bw = drawPill(ctx, cx, ry + (row.h - 26) / 2, `${info.count}건`, { bg: sp.bg, fg: sp.fg, border: sp.border }, T, 14, 26);
+          const bw = drawPill(ctx, cx, ry + (row.h - 26) / 2, `${info.count}건`, { bg: sp.bg, fg: sp.fg, border: sp.border }, T.fontFamily, { fontSize: 14, height: 26 });
           ctx.font = `600 15px ${T.fontFamily}`;
           ctx.fillStyle = T.textSecondary;
           ctx.textBaseline = 'middle';
@@ -731,7 +519,7 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
                 fy += 30;
               }
               if (fy + 26 > ry + row.h) break;
-              const pw = drawPill(ctx, fx, fy, f.shortLabel, fp, T, 13, 24);
+              const pw = drawPill(ctx, fx, fy, f.shortLabel, fp, T.fontFamily, { fontSize: 13, height: 24 });
               fx += pw + 6;
             }
           }
@@ -742,7 +530,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
     ry += row.h;
   });
 
-  // Vertical column dividers
   ctx.strokeStyle = T.border;
   ctx.lineWidth = 1;
   [innerX + labelColW, innerX + labelColW + sideColW].forEach(vx => {
@@ -754,7 +541,6 @@ export function renderCompareCardCanvas(model, { isDark = isDarkThemeActive() } 
 
   ctx.restore();
 
-  // Table outer border
   drawRoundedRect(ctx, innerX, tableStartY, innerW, tableTotalH, 16);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = T.border;
@@ -769,18 +555,12 @@ export function handleSaveCompareCardPng(model) {
     return;
   }
   const canvas = renderCompareCardCanvas(model);
-  const safeA = (model.nameA || '제품A').replace(/[\\/:*?"<>|]/g, '_').slice(0, 14);
-  const safeB = (model.nameB || '제품B').replace(/[\\/:*?"<>|]/g, '_').slice(0, 14);
+  const safeA = sanitizeFilename(model.nameA, '제품A', 14);
+  const safeB = sanitizeFilename(model.nameB, '제품B', 14);
   downloadCanvasAsPng(canvas, `원재료비교_${safeA}_vs_${safeB}.png`, 'A vs B 비교 카드 이미지(PNG)가 저장되었습니다.');
 }
 
-export function initExportEvents() {
-  const copySummaryBtn = document.getElementById('copySummaryBtn');
-  if (copySummaryBtn) copySummaryBtn.addEventListener('click', handleCopySummary);
-
+export function initExportCardEvents() {
   const saveCardPngBtn = document.getElementById('saveCardPngBtn');
   if (saveCardPngBtn) saveCardPngBtn.addEventListener('click', handleSaveSummaryCardPng);
-
-  const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
-  if (copyShareLinkBtn) copyShareLinkBtn.addEventListener('click', handleCopyShareLink);
 }

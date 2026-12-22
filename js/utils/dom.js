@@ -62,3 +62,8 @@ export function showToast(msg) {
     box.classList.add('opacity-0');
   }, ANALYSIS_CONFIG.TOAST_DURATION_MS);
 }
+
+export function sanitizeFilename(rawName, fallback = 'file', maxLen = 24) {
+  const base = String(rawName || '').trim() || fallback;
+  return base.replace(/[\\/:*?"<>|]/g, '_').slice(0, maxLen);
+}

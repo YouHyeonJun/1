@@ -2,7 +2,8 @@ import { ANALYSIS_CONFIG, SAMPLE_PRESETS } from './data.js';
 import { appState, cancelPendingInputAnalysis } from './state.js';
 import { showToast } from './utils/dom.js';
 import { UI_STYLE } from './utils/styles.js';
-import { preprocessRawText, splitTopLevelBlocks, extractIngredientSectionFromOcr, extractNutritionFactsFromText } from './engine/parser.js';
+import { preprocessRawText, splitTopLevelBlocks, extractNutritionFactsFromText } from './engine/parser.js';
+import { attachSmartIngredientPaste } from './utils/paste.js';
 import { analyzeSugars, analyzeProteins } from './engine/analyzer.js';
 import {
   renderSugarUI,
@@ -15,7 +16,8 @@ import { setRefTab } from './ui/reference.js';
 import { saveHistoryEntry, renderHistoryUI, initHistoryEvents } from './features/history.js';
 import { runCompareAnalysis, initCompareEvents } from './features/compare.js';
 import { updateNutritionCalculator, initCalculatorEvents, applyParsedNutritionToCalculators, clearHiddenCarbInputs, readCalculatorFormSnapshot, restoreCalculatorFormSnapshot } from './features/calculator.js';
-import { loadFromUrlQuery, initExportEvents } from './features/export-card.js';
+import { loadFromUrlQuery, initShareEvents } from './features/export-share.js';
+import { initExportCardEvents } from './features/export-card.js';
 import { initOcrEvents } from './features/ocr.js';
 import { initThemeToggle } from './features/theme.js';
 
@@ -167,35 +169,9 @@ function initCoreEvents() {
       }, ANALYSIS_CONFIG.INPUT_DEBOUNCE_MS);
     });
 
-    input.addEventListener('paste', e => {
-      const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
-      if (items.some(item => item.type && item.type.startsWith('image/'))) return;
-      const pasted = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
-      if (!pasted || !pasted.trim()) return;
-
-      const isReplacingAll = !input.value.trim()
-        || (input.selectionStart === 0 && input.selectionEnd === input.value.length);
-      if (!isReplacingAll) return;
-
-      const facts = extractNutritionFactsFromText(pasted);
-      const nutritionApplied = facts.hasAny ? applyParsedNutritionToCalculators(facts) : { appliedCount: 0, labels: [] };
-      const parsed = extractIngredientSectionFromOcr(pasted);
-
-      if ((parsed.headerFound || parsed.trimmedTrailing) && parsed.text) {
-        e.preventDefault();
-        input.value = parsed.text;
-        runAnalysisFromInput(false);
-        const nutrNote = nutritionApplied.appliedCount > 0
-          ? ` · 영양정보 ${nutritionApplied.appliedCount}개 항목 계산기 자동 입력`
-          : '';
-        showToast(
-          parsed.headerFound
-            ? `'${parsed.matchedHeader}' 구간을 정리했습니다${nutrNote}.`
-            : `원재료명 구간을 정리했습니다${nutrNote}.`
-        );
-      } else if (nutritionApplied.appliedCount > 0) {
-        showToast(`영양정보 ${nutritionApplied.appliedCount}개 항목(${nutritionApplied.labels.join('·')})을 계산기에 자동 입력했습니다.`);
-      }
+    attachSmartIngredientPaste(input, {
+      onApplyNutrition: applyParsedNutritionToCalculators,
+      onAfterExtract: () => runAnalysisFromInput(false)
     });
   }
 
@@ -225,7 +201,8 @@ document.addEventListener('DOMContentLoaded', () => {
   syncConfigTooltips();
   renderSampleButtons();
   initCoreEvents();
-  initExportEvents();
+  initShareEvents();
+  initExportCardEvents();
   initHistoryEvents({
     onLoadEntry: found => {
       const input = document.getElementById('ingredientInput');
@@ -267,10 +244,14 @@ document.addEventListener('DOMContentLoaded', () => {
   setupTooltips();
   renderHistoryUI();
   setRefTab('sugar');
-  const loadedFromUrl = loadFromUrlQuery();
+  const urlLoad = loadFromUrlQuery();
   runAnalysisFromInput(false);
-  if (loadedFromUrl) {
-    showToast('공유 링크의 원재료명을 불러와 자동 판독했습니다.');
+  if (urlLoad && urlLoad.loaded) {
+    showToast(
+      urlLoad.hasCalc
+        ? '공유 링크의 원재료명과 계산기 수치를 불러와 자동 판독했습니다.'
+        : '공유 링크의 원재료명을 불러와 자동 판독했습니다.'
+    );
   }
 });
 

@@ -6,9 +6,11 @@ import {
 } from '../data.js';
 import { appState, cancelPendingCompareAnalysis } from '../state.js';
 import { escapeHTML, readNumericInputById, showToast } from '../utils/dom.js';
-import { getVerdictSolidCls, getProteinFlagSummaries, getWeightModeMeta } from '../utils/styles.js';
+import { getVerdictSolidCls, getProteinFlagSummaries, getWeightModeMeta, SEMANTIC_TONE } from '../utils/styles.js';
+import { formatTopProteinsByOrder, formatServingCostDisplay } from '../utils/format.js';
+import { attachSmartIngredientPaste } from '../utils/paste.js';
 import { analyzeSingleSnapshot } from '../engine/analyzer.js';
-import { computeProteinCalcSnapshot } from './calculator.js';
+import { computeProteinCalcSnapshot, applyProteinNutritionToFieldIds } from './calculator.js';
 import { handleSaveCompareCardPng } from './export-card.js';
 
 function getCompareCalcSnapshot(side) {
@@ -96,7 +98,7 @@ function formatCompareGrade(snap) {
   const cls = getVerdictSolidCls(p.verdict, p.isHighSugarLowProtein);
   const modeMeta = getWeightModeMeta(p.weightMode);
   const modeHtml = modeMeta.isExplicit
-    ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-transparent dark:text-emerald-300 dark:border-emerald-500/70">${escapeHTML(modeMeta.label)}</span>`
+    ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[11px] font-bold border ${SEMANTIC_TONE.badge.emeraldStrong}">${escapeHTML(modeMeta.label)}</span>`
     : '';
   return `<span class="px-2 py-0.5 rounded-md font-extrabold ${cls}">${escapeHTML(p.verdict)}</span> <span class="font-bold text-slate-800 ml-1 dark:text-slate-100">${p.weightedRank.toFixed(2)}위</span>${modeHtml}`;
 }
@@ -105,10 +107,8 @@ function formatCompareProteins(snap) {
   if (!snap.hasInput) return '<span class="text-slate-400 dark:text-slate-500">-</span>';
   const p = snap.proteinRes;
   if (!p || p.items.length === 0) return '<span class="text-slate-400 dark:text-slate-500">검출 없음</span>';
-  return [...p.items]
-    .sort((a, b) => (a.pos1Based - b.pos1Based) || ((a.innerPos1Based || 0) - (b.innerPos1Based || 0)))
-    .slice(0, UI_CONFIG.TOP_PROTEIN_DISPLAY_LIMIT)
-    .map(it => `<span class="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold dark:bg-slate-800 dark:text-slate-100">#${it.pos1Based} ${escapeHTML(it.entry.canonical)}(${it.effectiveRank}위)</span>`)
+  return formatTopProteinsByOrder(p.items)
+    .map(it => `<span class="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold dark:bg-slate-800 dark:text-slate-100">${escapeHTML(it.label)}</span>`)
     .join('');
 }
 
@@ -126,14 +126,12 @@ function formatComparePricePerG(calc) {
 }
 
 function formatCompareServingCost(calc) {
-  if (!calc || calc.servings === null) return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
-  const main = calc.pricePerServing !== null
-    ? `${calc.pricePerServing.toLocaleString('ko-KR')}원 / 총 ${calc.servings.toFixed(1)}회 제공`
-    : `총 ${calc.servings.toFixed(1)}회 제공`;
-  const sub = calc.totalProtein !== null
-    ? ` <span class="text-[11px] text-slate-500 ml-1 dark:text-slate-400">(총 단백질 ${calc.totalProtein.toFixed(1)}g)</span>`
+  const fmt = formatServingCostDisplay(calc);
+  if (!fmt.hasServings) return '<span class="text-slate-400 dark:text-slate-500">미입력</span>';
+  const sub = fmt.hasTotalProtein
+    ? ` <span class="text-[11px] text-slate-500 ml-1 dark:text-slate-400">(${escapeHTML(fmt.subText)})</span>`
     : '';
-  return `<span class="font-bold text-slate-800 dark:text-slate-100">${main}</span>${sub}`;
+  return `<span class="font-bold text-slate-800 dark:text-slate-100">${escapeHTML(fmt.mainText)}</span>${sub}`;
 }
 
 function formatCompareDensity(calc) {
@@ -238,6 +236,16 @@ function fillCompareCalc(side, calc) {
   document.getElementById(`compareProtein${side}`).value = calc.servingProtein || '';
 }
 
+export function applyParsedNutritionToCompareSide(side, facts) {
+  const res = applyProteinNutritionToFieldIds(facts, {
+    unitId: `compareUnit${side}`,
+    totalId: `compareTotal${side}`,
+    servingId: `compareServing${side}`,
+    proteinId: `compareProtein${side}`
+  });
+  return { appliedCount: res.labels.length, labels: res.labels };
+}
+
 export function initCompareEvents() {
   const scheduleCompare = () => {
     cancelPendingCompareAnalysis();
@@ -259,6 +267,14 @@ export function initCompareEvents() {
   ['compareUnitA', 'compareUnitB'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', runCompareAnalysis);
+  });
+
+  ['A', 'B'].forEach(side => {
+    attachSmartIngredientPaste(document.getElementById(`compareInput${side}`), {
+      labelPrefix: `제품 ${side}`,
+      onApplyNutrition: facts => applyParsedNutritionToCompareSide(side, facts),
+      onAfterExtract: runCompareAnalysis
+    });
   });
 
   const loadSingleBtn = document.getElementById('compareLoadSingleBtn');
